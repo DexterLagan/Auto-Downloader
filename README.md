@@ -127,7 +127,19 @@ Dell OptiPlex 5090 Micro, checked 2026-11-30:
 | GPU | Intel UHD 630 (CPU-only inference) |
 | Disk | C: about 170 GB free; D: about 3.4 TB free |
 
-Expected: the 9B model fits (about 12-13 GB total in use). Rough estimate, to be measured: 4-7 tok/s generating, 30-50 tok/s prompt reading, a few minutes per title. Run llama.cpp with 8 threads (physical cores) to limit throttling. The 26B MoE needs 32 GB RAM.
+**Measured (Day 1, 2026-11-30):** llama.cpp b12859 (CPU, AVX2 backend), Qwen3.5-9B Q4_K_M (5.28 GiB, `unsloth/Qwen3.5-9B-GGUF`), `llama-bench`:
+
+| Threads | Prompt (pp512) | Generation (tg) |
+|---|---|---|
+| 4 | 26.9 tok/s | 3.6 tok/s |
+| 6 | 33.0 tok/s | 3.8 tok/s |
+| 8 | 33.8 tok/s (pp2048: 36.4) | 3.8 tok/s |
+| 12 | 36.2 tok/s | 3.7 tok/s |
+| 16 | 38.8 tok/s | 3.5 tok/s |
+
+Generation is memory-bandwidth bound, so more threads do not help it; 8 threads is the best balance. A 2,000-token page view takes about 55 s to read, and a short JSON reply of about 30 tokens takes about 8 s, so roughly 1 minute per model step. Generation is at the low end of the earlier estimate; prompt reading is in range. Use a small context and short replies.
+
+Earlier expectation: the 9B model fits (about 12-13 GB total in use). Rough estimate, to be measured: 4-7 tok/s generating, 30-50 tok/s prompt reading, a few minutes per title. Run llama.cpp with 8 threads (physical cores) to limit throttling. The 26B MoE needs 32 GB RAM.
 
 ## Build plan
 
