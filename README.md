@@ -139,6 +139,15 @@ Dell OptiPlex 5090 Micro, checked 2026-11-30:
 
 Generation is memory-bandwidth bound, so more threads do not help it; 8 threads is the best balance. A 2,000-token page view takes about 55 s to read, and a short JSON reply of about 30 tokens takes about 8 s, so roughly 1 minute per model step. Generation is at the low end of the earlier estimate; prompt reading is in range. Use a small context and short replies.
 
+**Gemma 4 E4B** (Q4_K_M, 4.62 GiB, 7.52 B params incl. embeddings, `unsloth/gemma-4-E4B-it-GGUF`), 8 threads:
+
+| Model | Prompt (pp512) | Prompt (pp2048) | Generation |
+|---|---|---|---|
+| Qwen3.5-9B | 33.8 tok/s | 36.4 tok/s | 3.8 tok/s |
+| Gemma 4 E4B | 128.5 tok/s | 107.2 tok/s | 6.4 tok/s |
+
+E4B is about 3x faster at reading and 1.7x faster at generating: a 2,000-token page view takes about 19 s and a 30-token reply about 5 s, so roughly 25 s per step versus about 1 minute for the 9B. Whether it picks links as reliably is untested; that is the Day 3-5 twenty-title test.
+
 Earlier expectation: the 9B model fits (about 12-13 GB total in use). Rough estimate, to be measured: 4-7 tok/s generating, 30-50 tok/s prompt reading, a few minutes per title. Run llama.cpp with 8 threads (physical cores) to limit throttling. The 26B MoE needs 32 GB RAM.
 
 ## Build plan
