@@ -1,0 +1,14 @@
+# Self-contained runtime pieces, recreated by setup.ps1
+runtime/
+models/
+data/
+*.gguf
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Downloads never belong in the repo
+D:/
+Auto-Downloads/
