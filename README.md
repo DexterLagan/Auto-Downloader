@@ -8,7 +8,25 @@ Accuracy and safety matter more than speed. It is designed to run for hours or d
 
 ## Status
 
-Design phase. No code yet. Feasibility on the target machine was checked on 2026-11-30 (see [Target hardware](#target-hardware)).
+Day 1 (model benchmarks) and Day 2 (Playwright harness core) are done. The model does not drive the loop yet; Day 2 uses a token-matching stand-in chooser. Feasibility on the target machine was checked on 2026-11-30 (see [Target hardware](#target-hardware)).
+
+### Day 2 result (2026-11-30)
+
+Portable Python 3.13.17 (embeddable zip), Playwright 1.65.2 and its Chromium all live under `runtime\`. Code in `app\`:
+
+| File | Role |
+|---|---|
+| `config.py` | Paths (`D:\Auto-Downloads`, override with `AUTODL_ROOT`), allowed extensions |
+| `allowlist.py` | Domain allowlist (exact or subdomain, no suffix tricks), ad/tracker blocklist, `context.route` handler |
+| `fetcher.py` | Browser session, numbered link list, popup closing, download capture with `save_as`, checksum lookup, move to library or review with a JSON record |
+| `verify.py` | Extension, size, file-signature, title-match and sha256 checks |
+| `test_day2.py` | Offline checks plus a live run |
+
+Run the test: `runtime\python\python.exe -m app.test_day2`
+
+Live test on the Alpine mirror (166 links on the page, many near-identical versions): the page was refused outside the allowlist both by code and by the route handler, the correct `alpine-virt-3.24.3-x86_64.iso` (67 MB) was chosen, downloaded to quarantine, checked against the site's `.iso.sha256`, and moved to `library\` with its JSON record. A fake ISO with a wrong hash fails the signature and sha256 checks.
+
+Policy choices made in code: a file with no published checksum goes to the review queue rather than the library; redirects on checksum fetches are followed by hand so every hop is allowlist-checked; ClamAV is recorded as `skipped` until Week 2. Not yet exercised: pop-up closing, stalled-download timeouts and resume, headed mode, a real model choosing links.
 
 ## Core rule
 
