@@ -1,4 +1,4 @@
-# Auto-Downloader
+﻿# Auto-Downloader
 
 An unattended, offline-first file fetcher. Give it a list of **titles** and a list of **allowed websites**; a small local LLM (CPU-only) finds the right download link on those sites, the harness downloads it through normal HTTP, verifies it, and queues anything it cannot verify for human review.
 
@@ -12,20 +12,31 @@ Day 1 (model benchmarks) and Day 2 (Playwright harness core) are done. The model
 
 ### Day 3 result (2026-12-01): model picks the link
 
-`app\llm.py` starts `llama-server` and forces each reply into a JSON schema (`action` = download / open / give_up, `link` = number, short `reason`; thinking off, temperature 0, fresh conversation per step). `app\chooser.py` builds the numbered list: the code first drops sort links, parent folders, checksum/signature/torrent files and ranks the rest by title-token overlap (at most 60 shown), then the model chooses; up to 4 steps. `app\day3_cases.py` holds 20 titles with known answers on four mirrors (Debian live/netinst/DVD, Alpine, Arch, Ubuntu), including two titles that do not exist and should be given up. Dry run: the chosen link is recorded, nothing is downloaded. Per-case traces are in `results\day3-*.json`.
+`app\llm.py` starts `llama-server` and forces each reply into a JSON schema (`action` = download / open / give_up, `link` = number, short `reason`; thinking off, temperature 0, fresh conversation per step). `app\chooser.py` builds the numbered list: the code first drops sort links, links up the folder tree, and checksum/signature/torrent files, ranks the rest by title-token overlap (at most 60 shown; for titles with no version, equal matches are ordered newest final release first), then the model chooses; up to 4 steps. Dry run: the chosen link is recorded, nothing is downloaded. Cases are in `app\day3_cases.py`, per-case traces in `results\day3-*-v3.json` (`-v3` = after the chooser fixes and the retry logic below; first-pass results are in `results\day3-e4b.json` and `day3-qwen9b.json`).
 
-| Model | Correct | Wall time (20 cases) | Typical per step |
-|---|---|---|---|
-| Gemma 4 E4B | **19 / 20** | 8 min | 10-30 s |
-| Qwen3.5-9B | **18 / 20** | 15 min | 20-55 s |
+- **First 20 cases** (Debian, Alpine, Arch, Ubuntu): used to find the failures and design the fixes.
+- **Held-out 14 cases** (FreeBSD, GNU via mirrors.kernel.org, Rocky, OpenBSD; written after the fixes were designed): the honest generalisation test. Includes 2 titles that do not exist and should be given up.
 
-- **E4B's one miss:** "Alpine extended x86_64 latest release" -> picked 3.24.0 instead of the newest final release (3.24.4). The prompt says newest final release when no version is named, and the small model did not apply it.
-- **9B's two misses** (Debian live "standard" and Debian DVD-1) were navigation: it chose to open a parent folder instead of downloading or giving up, wandered up the tree and ended without a file. The queue would have caught it (no file chosen means review), but the harness should simply never offer links that go up the path.
-- Both models got every give-up case right and every two-step folder hop right (Arch, Ubuntu).
-- Caveats: the 20 cases are four well-organised mirrors with clean file names, and the code's ranking puts the best match near the top of the list, so these numbers are an upper bound for messier real sites. Small sample, so 18 vs 19 is not a meaningful difference. The 9B model is about twice as slow.
-- Bugs found and fixed while testing: pages sometimes loaded blank (no title, 0 links) while the model server was running, which looked like 9 model failures; pages are now loaded to the `load` event and retried until a link exists. The first answer key was stale (Alpine published 3.24.4 mid-test).
-- Next candidates (not applied, so as not to tune on the test set): drop links to ancestor folders in `candidates()`; for unversioned titles, sort versions in code and show the newest first.
+| Model | First 20 | Held-out 14 | Total | Time for 34 cases |
+|---|---|---|---|---|
+| Gemma 4 E4B | 20/20 | 11/14 | **31/34** | 17 min (12-80 s per case) |
+| Qwen3.5-9B | 13/20 (6 lost to site errors) | 12/14 | **25/34**, i.e. 25/28 of the cases that ran | 32 min (20-80 s per case) |
 
+Before the fixes, on the first 20 only: E4B 19/20, 9B 18/20.
+
+**Real misses**
+- *GNU bash 5.3* (both models): the right file `bash-5.3.tar.gz` was in the list (5th of 60) but both models picked a different, older file (`bash-5.2-rc3` / `bash-5.2.32`), and the 9B's stated reason did not match its number. Long lists hurt; a shorter list (about 25) is the obvious next experiment.
+- *Rocky 9.9 minimal* (both models): picked the dated build `Rocky-9.9-20261112.0-x86_64-minimal.iso` instead of the undated alias. Arguably ambiguous; the answer key was left as written and the cases count as misses.
+- *OpenBSD "USB image"* (E4B): chose `install79.iso` instead of `install79.img`; the 9B got it right.
+- *Debian live "standard"* (9B): gave up although the file was listed.
+- Every give-up title was handled correctly by both models, as were all the multi-folder paths (Arch, Ubuntu, FreeBSD, OpenBSD) except as listed.
+
+**Site problems found (these matter more than model quality)**
+- `cdimage.debian.org` intermittently returns HTTP 500 with a blank page, and the live-ISO listing stayed down for over an hour. All 6 of the 9B's lost cases are this (the retry logic gave up after about 90 s of back-off, and later reruns failed too). E4B's run happened to hit it less. The real tool must treat this as "site unavailable, retry later" and keep the job queued, not as a miss.
+- `ftp.gnu.org` closes every Chromium connection (ERR_CONNECTION_CLOSED) although plain HTTP clients work; a changed user agent, HTTP/2 off and TLS flags did not help. The GNU cases use `mirrors.kernel.org/gnu/` instead.
+- Mirrors publish new releases mid-test (Alpine 3.24.4 appeared during Day 3), so answer keys go stale; the unversioned "latest" titles need a fresh key each run.
+
+**Caveats:** clean mirrors with predictable file names, 34 cases, one run each; differences of 1-2 cases are noise. The code-side ranking puts good matches near the top, so real sites will be harder. E4B is the better default: as accurate here and about twice as fast.
 ### Day 2 result (2026-11-30)
 
 Portable Python 3.13.17 (embeddable zip), Playwright 1.65.2 and its Chromium all live under `runtime\`. Code in `app\`:
@@ -201,3 +212,4 @@ Earlier expectation: the 9B model fits (about 12-13 GB total in use). Rough esti
 - **Pop-up chains through allowlisted ad hosts:** keep the blocklist current, log blocked requests.
 - **Bad playbook notes:** approval required before any auto-proposed note is saved.
 - **Windows vs. spec wording:** the spec mentions a virtual display and an OS package manager; on Windows use the ClamAV Windows build and test the ad-blocker approach separately.
+

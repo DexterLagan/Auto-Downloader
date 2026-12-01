@@ -22,22 +22,40 @@ SYSTEM = (
 )
 
 
-def candidates(title: str, links: list[Link], limit=config.MAX_PAGE_LINKS) -> list[Link]:
-    """Code-side filter: drop sort links, parent dirs, checksum/signature files; rank by title-token overlap."""
+VERSION_RE = re.compile(r"\d+(?:\.\d+)+")
+PRERELEASE_RE = re.compile(r"(?i)(?:^|[^a-z])(rc|beta|alpha|pre|dev|snapshot|nightly)\d*(?:[^a-z]|$)")
+
+
+def version_key(name: str):
+    """Sort key: versioned names first, final releases before pre-releases, newest first."""
+    m = VERSION_RE.search(name)
+    if not m:
+        return (1, 0, ())
+    nums = tuple(-int(x) for x in m.group(0).split("."))
+    return (0, 1 if PRERELEASE_RE.search(name) else 0, nums)
+
+
+def candidates(title: str, links: list[Link], page_url: str = "", limit=config.MAX_PAGE_LINKS) -> list[Link]:
+    """Code-side filter: drop sort links, links up the folder tree, checksum/signature files; rank by
+    title-token overlap. If the title names no version, equal matches are ordered newest final release first."""
     want = set(toks(title))
+    page_path = urlparse(page_url).path if page_url else ""
+    unversioned = not any(VERSION_RE.fullmatch(t) for t in want)
     out = []
     for l in links:
         path = urlparse(l.href).path
         name = l.filename.lower()
         if "?" in l.href or path.endswith("/../") or l.text.strip() in ("../", "Parent Directory"):
             continue
+        if page_path and path.endswith("/") and page_path.startswith(path) and path != page_path:
+            continue  # an ancestor folder of the current page: never offer going up
         if name.endswith(SKIP_SUFFIXES) or name in SKIP_NAMES:
             continue
         if path.endswith("/") or "." not in name or name.endswith(tuple(config.ALLOWED_EXTENSIONS)):
             out.append(l)
     def rank(l):
         have = set(toks(l.filename + " " + l.text))
-        return -len(want & have)
+        return (-len(want & have), version_key(l.filename) if unversioned else ())
     out = sorted(out, key=rank)[:limit]   # stable: ties keep page order
     return out
 
@@ -77,7 +95,7 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4) ->
         visited.add(url)
         session.open(url)
         all_links = session.links()
-        shown = candidates(title, all_links)
+        shown = candidates(title, all_links, session.page.url)
         if not shown:
             out.steps.append({"url": url, "note": "no candidate links", "page_url": session.page.url,
                               "title": session.page.title(), "links_total": len(all_links),

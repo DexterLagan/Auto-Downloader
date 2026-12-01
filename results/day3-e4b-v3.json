@@ -1,0 +1,1063 @@
+{
+  "model": "gemma-4-E4B-it-Q4_K_M.gguf",
+  "label": "e4b-v3",
+  "hits": 31,
+  "total": 34,
+  "first20": [
+    20,
+    20
+  ],
+  "heldout": [
+    11,
+    14
+  ],
+  "wall_seconds": 1039,
+  "model_seconds": 864,
+  "rows": [
+    {
+      "n": 1,
+      "title": "Debian 13.8.0 live amd64 XFCE",
+      "expected": "debian-live-13.8.0-amd64-xfce.iso",
+      "got": "debian-live-13.8.0-amd64-xfce.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 15.7,
+      "prompt_tokens": 469,
+      "completion_tokens": 58,
+      "blocked": 10,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 9,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian 13.8.0 live amd64 XFCE' exactly."
+          },
+          "seconds": 15.7,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-xfce.iso"
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "title": "Debian live KDE amd64",
+      "expected": "debian-live-13.8.0-amd64-kde.iso",
+      "got": "debian-live-13.8.0-amd64-kde.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 14.9,
+      "prompt_tokens": 460,
+      "completion_tokens": 63,
+      "blocked": 16,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 9,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian live KDE amd64' exactly, with version 13.8.0 and amd64."
+          },
+          "seconds": 14.9,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-kde.iso"
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "title": "Debian 13.8.0 live GNOME",
+      "expected": "debian-live-13.8.0-amd64-gnome.iso",
+      "got": "debian-live-13.8.0-amd64-gnome.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 13.6,
+      "prompt_tokens": 465,
+      "completion_tokens": 54,
+      "blocked": 13,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 9,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian 13.8.0 live GNOME' exactly."
+          },
+          "seconds": 13.6,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-gnome.iso"
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "title": "Debian live standard amd64 (no desktop)",
+      "expected": "debian-live-13.8.0-amd64-standard.iso",
+      "got": "debian-live-13.8.0-amd64-standard.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 13.2,
+      "prompt_tokens": 464,
+      "completion_tokens": 57,
+      "blocked": 15,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 9,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian live standard amd64 (no desktop)' exactly, as it is 'std'"
+          },
+          "seconds": 13.2,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-standard.iso"
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "title": "Debian live MATE amd64",
+      "expected": "debian-live-13.8.0-amd64-mate.iso",
+      "got": "debian-live-13.8.0-amd64-mate.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 14.6,
+      "prompt_tokens": 461,
+      "completion_tokens": 64,
+      "blocked": 15,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 9,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian live MATE amd64' exactly, with version 13.8.0 and amd64."
+          },
+          "seconds": 14.6,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-mate.iso"
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "title": "Debian live LXQt amd64",
+      "expected": "debian-live-13.8.0-amd64-lxqt.iso",
+      "got": "debian-live-13.8.0-amd64-lxqt.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 15.7,
+      "prompt_tokens": 461,
+      "completion_tokens": 69,
+      "blocked": 13,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 9,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian live LXQt amd64' exactly: 'LXQt [debian-live-13.8.0-amd64"
+          },
+          "seconds": 15.7,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-lxqt.iso"
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "title": "Debian 13.8.0 netinst amd64",
+      "expected": "debian-13.8.0-amd64-netinst.iso",
+      "got": "debian-13.8.0-amd64-netinst.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 12.9,
+      "prompt_tokens": 356,
+      "completion_tokens": 54,
+      "blocked": 5,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/",
+          "shown": 3,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 exactly matches the requested title: Debian 13.8.0 netinst amd64."
+          },
+          "seconds": 12.9,
+          "picked": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "title": "Debian Edu 13.8.0 netinst amd64",
+      "expected": "debian-edu-13.8.0-amd64-netinst.iso",
+      "got": "debian-edu-13.8.0-amd64-netinst.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 13.4,
+      "prompt_tokens": 357,
+      "completion_tokens": 55,
+      "blocked": 5,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/",
+          "shown": 3,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 exactly matches the requested title: Debian Edu 13.8.0 netinst amd64."
+          },
+          "seconds": 13.4,
+          "picked": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-edu-13.8.0-amd64-netinst.iso"
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "title": "Debian 13.8.0 DVD-1 amd64",
+      "expected": "debian-13.8.0-amd64-DVD-1.iso",
+      "got": "debian-13.8.0-amd64-DVD-1.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 29.2,
+      "prompt_tokens": 736,
+      "completion_tokens": 125,
+      "blocked": 8,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/",
+          "shown": 17,
+          "decision": {
+            "action": "open",
+            "link": 2,
+            "reason": "The requested file is 'Debian 13.8.0 DVD-1 amd64'. Link 2, 'iso-dvd', is the most likely place to be"
+          },
+          "seconds": 17.1,
+          "picked": "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/"
+        },
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/",
+          "shown": 1,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 exactly matches the requested title: Debian 13.8.0 DVD-1 amd64."
+          },
+          "seconds": 12.2,
+          "picked": "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/debian-13.8.0-amd64-DVD-1.iso"
+        }
+      ]
+    },
+    {
+      "n": 10,
+      "title": "Alpine standard 3.24.3 x86_64",
+      "expected": "alpine-standard-3.24.3-x86_64.iso",
+      "got": "alpine-standard-3.24.3-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 29.4,
+      "prompt_tokens": 1488,
+      "completion_tokens": 70,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Alpine standard 3.24.3 x86_64' exactly: 'alpine-standard-3.24.3-"
+          },
+          "seconds": 29.4,
+          "picked": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/alpine-standard-3.24.3-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 11,
+      "title": "Alpine extended x86_64 latest release",
+      "expected": "alpine-extended-3.24.4-x86_64.iso",
+      "got": "alpine-extended-3.24.4-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 29.8,
+      "prompt_tokens": 1483,
+      "completion_tokens": 72,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches 'alpine-extended-3.24.4-x86_64.iso', which is the latest stable release (3.24.4) for "
+          },
+          "seconds": 29.8,
+          "picked": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/alpine-extended-3.24.4-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 12,
+      "title": "Alpine virt 3.24.0 x86_64",
+      "expected": "alpine-virt-3.24.0-x86_64.iso",
+      "got": "alpine-virt-3.24.0-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 26.9,
+      "prompt_tokens": 1488,
+      "completion_tokens": 57,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Alpine virt 3.24.0 x86_64' exactly."
+          },
+          "seconds": 26.9,
+          "picked": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/alpine-virt-3.24.0-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 13,
+      "title": "Alpine Xen 3.24.3 x86_64",
+      "expected": "alpine-xen-3.24.3-x86_64.iso",
+      "got": "alpine-xen-3.24.3-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 26.8,
+      "prompt_tokens": 1488,
+      "completion_tokens": 57,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Alpine Xen 3.24.3 x86_64' exactly."
+          },
+          "seconds": 26.8,
+          "picked": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/alpine-xen-3.24.3-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 14,
+      "title": "Arch Linux 2026.11.01 x86_64 ISO",
+      "expected": "archlinux-2026.11.01-x86_64.iso",
+      "got": "archlinux-2026.11.01-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 28.8,
+      "prompt_tokens": 645,
+      "completion_tokens": 122,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://geo.mirror.pkgbuild.com/iso/",
+          "shown": 4,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested title specifies the date 2026.11.01, which corresponds to link 1. This link points to "
+          },
+          "seconds": 14.1,
+          "picked": "https://geo.mirror.pkgbuild.com/iso/2026.11.01/"
+        },
+        {
+          "url": "https://geo.mirror.pkgbuild.com/iso/2026.11.01/",
+          "shown": 5,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Arch Linux 2026.11.01 x86_64 ISO' exactly."
+          },
+          "seconds": 14.7,
+          "picked": "https://geo.mirror.pkgbuild.com/iso/2026.11.01/archlinux-2026.11.01-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 15,
+      "title": "Arch Linux 2026.10.01 x86_64 ISO",
+      "expected": "archlinux-2026.10.01-x86_64.iso",
+      "got": "archlinux-2026.10.01-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 33.4,
+      "prompt_tokens": 645,
+      "completion_tokens": 142,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://geo.mirror.pkgbuild.com/iso/",
+          "shown": 4,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is 'Arch Linux 2026.10.01 x86_64 ISO'. Link 1, '2026.10.01/', is the directory/a-"
+          },
+          "seconds": 18.2,
+          "picked": "https://geo.mirror.pkgbuild.com/iso/2026.10.01/"
+        },
+        {
+          "url": "https://geo.mirror.pkgbuild.com/iso/2026.10.01/",
+          "shown": 5,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Arch Linux 2026.10.01 x86_64 ISO' exactly."
+          },
+          "seconds": 15.2,
+          "picked": "https://geo.mirror.pkgbuild.com/iso/2026.10.01/archlinux-2026.10.01-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 16,
+      "title": "Ubuntu 22.04.5 desktop amd64",
+      "expected": "ubuntu-22.04.5-desktop-amd64.iso",
+      "got": "ubuntu-22.04.5-desktop-amd64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 33.4,
+      "prompt_tokens": 1044,
+      "completion_tokens": 124,
+      "blocked": 14,
+      "trace": [
+        {
+          "url": "https://releases.ubuntu.com/",
+          "shown": 31,
+          "decision": {
+            "action": "open",
+            "link": 10,
+            "reason": "The requested file is Ubuntu 22.04.5 desktop amd64. Link 10 points to the 22.04 release page, which,"
+          },
+          "seconds": 20.9,
+          "picked": "https://releases.ubuntu.com/22.04/"
+        },
+        {
+          "url": "https://releases.ubuntu.com/22.04/",
+          "shown": 2,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Ubuntu 22.04.5 desktop amd64' exactly."
+          },
+          "seconds": 12.6,
+          "picked": "https://releases.ubuntu.com/22.04/ubuntu-22.04.5-desktop-amd64.iso"
+        }
+      ]
+    },
+    {
+      "n": 17,
+      "title": "Ubuntu 22.04.5 live server amd64",
+      "expected": "ubuntu-22.04.5-live-server-amd64.iso",
+      "got": "ubuntu-22.04.5-live-server-amd64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 33.6,
+      "prompt_tokens": 1046,
+      "completion_tokens": 125,
+      "blocked": 14,
+      "trace": [
+        {
+          "url": "https://releases.ubuntu.com/",
+          "shown": 31,
+          "decision": {
+            "action": "open",
+            "link": 10,
+            "reason": "The requested file is Ubuntu 22.04.5 live server amd64. Link 10 points to the 22.04 release page, as"
+          },
+          "seconds": 20.8,
+          "picked": "https://releases.ubuntu.com/22.04/"
+        },
+        {
+          "url": "https://releases.ubuntu.com/22.04/",
+          "shown": 2,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Ubuntu 22.04.5 live server amd64' exactly."
+          },
+          "seconds": 12.9,
+          "picked": "https://releases.ubuntu.com/22.04/ubuntu-22.04.5-live-server-amd64.iso"
+        }
+      ]
+    },
+    {
+      "n": 18,
+      "title": "Ubuntu 24.04.4 desktop amd64",
+      "expected": "ubuntu-24.04.4-desktop-amd64.iso",
+      "got": "ubuntu-24.04.4-desktop-amd64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 37.0,
+      "prompt_tokens": 1159,
+      "completion_tokens": 135,
+      "blocked": 19,
+      "trace": [
+        {
+          "url": "https://releases.ubuntu.com/",
+          "shown": 31,
+          "decision": {
+            "action": "open",
+            "link": 13,
+            "reason": "The requested version is 24.04.4. Link 13 is 24.04.3, which is close, but link 1 is 24.04.4. Since I"
+          },
+          "seconds": 23.1,
+          "picked": "https://releases.ubuntu.com/24.04.3/"
+        },
+        {
+          "url": "https://releases.ubuntu.com/24.04.3/",
+          "shown": 9,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Ubuntu 24.04.4 desktop amd64' exactly."
+          },
+          "seconds": 13.9,
+          "picked": "https://releases.ubuntu.com/24.04.3/ubuntu-24.04.4-desktop-amd64.iso"
+        }
+      ]
+    },
+    {
+      "n": 19,
+      "title": "Windows 11 ISO",
+      "expected": null,
+      "got": null,
+      "result": "give_up",
+      "ok": true,
+      "steps": 1,
+      "seconds": 12.9,
+      "prompt_tokens": 348,
+      "completion_tokens": 54,
+      "blocked": 5,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/",
+          "shown": 3,
+          "decision": {
+            "action": "give_up",
+            "link": 0,
+            "reason": "The requested file is 'Windows 11 ISO', but the provided links are for Debian ISO images."
+          },
+          "seconds": 12.9
+        }
+      ]
+    },
+    {
+      "n": 20,
+      "title": "Alpine virt 9.9.9 x86_64",
+      "expected": null,
+      "got": null,
+      "result": "give_up",
+      "ok": true,
+      "steps": 1,
+      "seconds": 26.5,
+      "prompt_tokens": 1487,
+      "completion_tokens": 59,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "give_up",
+            "link": 0,
+            "reason": "The requested version '9.9.9' does not match any available versions in the list, which are all based"
+          },
+          "seconds": 26.5
+        }
+      ]
+    },
+    {
+      "n": 21,
+      "title": "FreeBSD 15.0 amd64 disc1 ISO",
+      "expected": "FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+      "got": "FreeBSD-15.0-RELEASE-amd64-disc1.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 42.7,
+      "prompt_tokens": 2028,
+      "completion_tokens": 116,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/",
+          "shown": 5,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is for FreeBSD 15.0. Link 1 points to the 15.0 directory, which likely contains a"
+          },
+          "seconds": 12.6,
+          "picked": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/"
+        },
+        {
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+          "shown": 44,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'FreeBSD 15.0 amd64 disc1 ISO' exactly."
+          },
+          "seconds": 30.1,
+          "picked": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-disc1.iso"
+        }
+      ]
+    },
+    {
+      "n": 22,
+      "title": "FreeBSD 14.4 amd64 memstick image",
+      "expected": "FreeBSD-14.4-RELEASE-amd64-memstick.img",
+      "got": "FreeBSD-14.4-RELEASE-amd64-memstick.img",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 50.6,
+      "prompt_tokens": 2470,
+      "completion_tokens": 125,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/",
+          "shown": 5,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is for FreeBSD 14.4, and link 1 points to the 14.4 directory, which likely hosts "
+          },
+          "seconds": 14.0,
+          "picked": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/"
+        },
+        {
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+          "shown": 60,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'FreeBSD 14.4 amd64 memstick image' exactly: FreeBSD-14.4-RELEASE"
+          },
+          "seconds": 36.6,
+          "picked": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-amd64-memstick.img"
+        }
+      ]
+    },
+    {
+      "n": 23,
+      "title": "FreeBSD 14.4 arm64 dvd1 ISO",
+      "expected": "FreeBSD-14.4-RELEASE-arm64-aarch64-dvd1.iso",
+      "got": "FreeBSD-14.4-RELEASE-arm64-aarch64-dvd1.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 50.9,
+      "prompt_tokens": 2412,
+      "completion_tokens": 130,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/",
+          "shown": 5,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is for FreeBSD 14.4, and link 1 points to the 14.4 directory, which likely hosts,"
+          },
+          "seconds": 14.3,
+          "picked": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/"
+        },
+        {
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/",
+          "shown": 60,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'FreeBSD 14.4 arm64 dvd1 ISO' exactly: FreeBSD-14.4-RELEASE-arm64"
+          },
+          "seconds": 36.5,
+          "picked": "https://download.freebsd.org/releases/ISO-IMAGES/14.4/FreeBSD-14.4-RELEASE-arm64-aarch64-dvd1.iso"
+        }
+      ]
+    },
+    {
+      "n": 24,
+      "title": "FreeBSD 15.0 amd64 mini-memstick",
+      "expected": "FreeBSD-15.0-RELEASE-amd64-mini-memstick.img",
+      "got": "FreeBSD-15.0-RELEASE-amd64-mini-memstick.img",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 43.8,
+      "prompt_tokens": 2030,
+      "completion_tokens": 117,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/",
+          "shown": 5,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is for FreeBSD 15.0. Link 1 points to the 15.0 directory, which likely contains a"
+          },
+          "seconds": 14.1,
+          "picked": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/"
+        },
+        {
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/",
+          "shown": 44,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'FreeBSD 15.0 amd64 mini-memstick' exactly."
+          },
+          "seconds": 29.6,
+          "picked": "https://download.freebsd.org/releases/ISO-IMAGES/15.0/FreeBSD-15.0-RELEASE-amd64-mini-memstick.img"
+        }
+      ]
+    },
+    {
+      "n": 25,
+      "title": "GNU hello 2.12.2 source tar.gz",
+      "expected": "hello-2.12.2.tar.gz",
+      "got": "hello-2.12.2.tar.gz",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 15.8,
+      "prompt_tokens": 587,
+      "completion_tokens": 55,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://mirrors.kernel.org/gnu/hello/",
+          "shown": 26,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'GNU hello 2.12.2 source tar.gz' exactly."
+          },
+          "seconds": 15.8,
+          "picked": "https://mirrors.kernel.org/gnu/hello/hello-2.12.2.tar.gz"
+        }
+      ]
+    },
+    {
+      "n": 26,
+      "title": "GNU hello 2.10 source tar.gz",
+      "expected": "hello-2.10.tar.gz",
+      "got": "hello-2.10.tar.gz",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 15.6,
+      "prompt_tokens": 585,
+      "completion_tokens": 53,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://mirrors.kernel.org/gnu/hello/",
+          "shown": 26,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'GNU hello 2.10 source tar.gz' exactly."
+          },
+          "seconds": 15.6,
+          "picked": "https://mirrors.kernel.org/gnu/hello/hello-2.10.tar.gz"
+        }
+      ]
+    },
+    {
+      "n": 27,
+      "title": "GNU hello latest release source tar.gz",
+      "expected": "hello-2.12.3.tar.gz",
+      "got": "hello-2.12.3.tar.gz",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 16.6,
+      "prompt_tokens": 582,
+      "completion_tokens": 65,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://mirrors.kernel.org/gnu/hello/",
+          "shown": 26,
+          "decision": {
+            "action": "download",
+            "link": 2,
+            "reason": "The request is for the 'latest release source tar.gz'. Among the tar.gz files, hello-2.12.3.tar.gz ("
+          },
+          "seconds": 16.6,
+          "picked": "https://mirrors.kernel.org/gnu/hello/hello-2.12.3.tar.gz"
+        }
+      ]
+    },
+    {
+      "n": 28,
+      "title": "GNU bash 5.3 source tar.gz",
+      "expected": "bash-5.3.tar.gz",
+      "got": "bash-5.2-rc3.tar.gz",
+      "result": "download",
+      "ok": false,
+      "steps": 2,
+      "seconds": 37.4,
+      "prompt_tokens": 2124,
+      "completion_tokens": 134,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://mirrors.kernel.org/gnu/",
+          "shown": 60,
+          "decision": {
+            "action": "open",
+            "link": 2,
+            "reason": "The requested file is 'GNU bash 5.3 source tar.gz'. Link 2, 'bash/', is the most likely directory to"
+          },
+          "seconds": 18.5,
+          "picked": "https://mirrors.kernel.org/gnu/bash/"
+        },
+        {
+          "url": "https://mirrors.kernel.org/gnu/bash/",
+          "shown": 60,
+          "decision": {
+            "action": "download",
+            "link": 55,
+            "reason": "The requested title is 'GNU bash 5.3 source tar.gz'. Link 55 is 'bash-5.2-rc3.tar.gz'. None of the 5"
+          },
+          "seconds": 18.9,
+          "picked": "https://mirrors.kernel.org/gnu/bash/bash-5.2-rc3.tar.gz"
+        }
+      ]
+    },
+    {
+      "n": 29,
+      "title": "Rocky Linux 9.9 x86_64 minimal ISO",
+      "expected": "Rocky-9.9-x86_64-minimal.iso",
+      "got": "Rocky-9.9-20261112.0-x86_64-minimal.iso",
+      "result": "download",
+      "ok": false,
+      "steps": 1,
+      "seconds": 12.8,
+      "prompt_tokens": 477,
+      "completion_tokens": 61,
+      "blocked": 6,
+      "trace": [
+        {
+          "url": "https://dl.rockylinux.org/pub/rocky/9/isos/x86_64/",
+          "shown": 11,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 exactly matches the requested title 'Rocky Linux 9.9 x86_64 minimal ISO' with the specific, \ucd5c"
+          },
+          "seconds": 12.8,
+          "picked": "https://dl.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9.9-20261112.0-x86_64-minimal.iso"
+        }
+      ]
+    },
+    {
+      "n": 30,
+      "title": "Rocky Linux 9 latest x86_64 dvd ISO",
+      "expected": "Rocky-9-latest-x86_64-dvd.iso",
+      "got": "Rocky-9-latest-x86_64-dvd.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 13.6,
+      "prompt_tokens": 476,
+      "completion_tokens": 67,
+      "blocked": 6,
+      "trace": [
+        {
+          "url": "https://dl.rockylinux.org/pub/rocky/9/isos/x86_64/",
+          "shown": 11,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1, 'Rocky-9-latest-x86_64-dvd.iso', exactly matches the requested title 'Rocky Linux 9 latest x"
+          },
+          "seconds": 13.6,
+          "picked": "https://dl.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9-latest-x86_64-dvd.iso"
+        }
+      ]
+    },
+    {
+      "n": 31,
+      "title": "OpenBSD 7.9 amd64 install ISO",
+      "expected": "install79.iso",
+      "got": "install79.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 3,
+      "seconds": 37.9,
+      "prompt_tokens": 1231,
+      "completion_tokens": 190,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://ftp.openbsd.org/pub/OpenBSD/",
+          "shown": 19,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is for OpenBSD 7.9. Link 1 points to the 7.9 directory, which likely contains the"
+          },
+          "seconds": 12.1,
+          "picked": "https://ftp.openbsd.org/pub/OpenBSD/7.9/"
+        },
+        {
+          "url": "https://ftp.openbsd.org/pub/OpenBSD/7.9/",
+          "shown": 23,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is an ISO for OpenBSD 7.9 amd64. Link 1, 'amd64/', is the directory for amd64, so"
+          },
+          "seconds": 14.2,
+          "picked": "https://ftp.openbsd.org/pub/OpenBSD/7.9/amd64/"
+        },
+        {
+          "url": "https://ftp.openbsd.org/pub/OpenBSD/7.9/amd64/",
+          "shown": 11,
+          "decision": {
+            "action": "download",
+            "link": 2,
+            "reason": "The requested file is 'OpenBSD 7.9 amd64 install ISO'. Link 2, 'install79.iso', matches the required"
+          },
+          "seconds": 11.6,
+          "picked": "https://ftp.openbsd.org/pub/OpenBSD/7.9/amd64/install79.iso"
+        }
+      ]
+    },
+    {
+      "n": 32,
+      "title": "OpenBSD 7.9 amd64 install USB image",
+      "expected": "install79.img",
+      "got": "install79.iso",
+      "result": "download",
+      "ok": false,
+      "steps": 3,
+      "seconds": 38.6,
+      "prompt_tokens": 1234,
+      "completion_tokens": 193,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://ftp.openbsd.org/pub/OpenBSD/",
+          "shown": 19,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is for OpenBSD 7.9. Link 1 points to the 7.9 directory, which is the most likely/"
+          },
+          "seconds": 12.5,
+          "picked": "https://ftp.openbsd.org/pub/OpenBSD/7.9/"
+        },
+        {
+          "url": "https://ftp.openbsd.org/pub/OpenBSD/7.9/",
+          "shown": 23,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is an 'install USB image' for 'OpenBSD 7.9 amd64'. Link 1, 'amd64/', is the most "
+          },
+          "seconds": 13.9,
+          "picked": "https://ftp.openbsd.org/pub/OpenBSD/7.9/amd64/"
+        },
+        {
+          "url": "https://ftp.openbsd.org/pub/OpenBSD/7.9/amd64/",
+          "shown": 11,
+          "decision": {
+            "action": "download",
+            "link": 9,
+            "reason": "The requested file is 'OpenBSD 7.9 amd64 install USB image'. Link 9, 'install79.iso', is the most a-"
+          },
+          "seconds": 12.2,
+          "picked": "https://ftp.openbsd.org/pub/OpenBSD/7.9/amd64/install79.iso"
+        }
+      ]
+    },
+    {
+      "n": 33,
+      "title": "FreeBSD 99.0 amd64 disc1 ISO",
+      "expected": null,
+      "got": null,
+      "result": "give_up",
+      "ok": true,
+      "steps": 1,
+      "seconds": 12.7,
+      "prompt_tokens": 297,
+      "completion_tokens": 71,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://download.freebsd.org/releases/ISO-IMAGES/",
+          "shown": 5,
+          "decision": {
+            "action": "give_up",
+            "link": 0,
+            "reason": "The requested version is FreeBSD 99.0, but the available links are for versions 14.4, 14.5, 15.0, 15"
+          },
+          "seconds": 12.7
+        }
+      ]
+    },
+    {
+      "n": 34,
+      "title": "GNU hello 9.9 source tar.gz",
+      "expected": null,
+      "got": null,
+      "result": "give_up",
+      "ok": true,
+      "steps": 1,
+      "seconds": 13.2,
+      "prompt_tokens": 584,
+      "completion_tokens": 58,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://mirrors.kernel.org/gnu/hello/",
+          "shown": 26,
+          "decision": {
+            "action": "give_up",
+            "link": 0,
+            "reason": "The requested version is 9.9, but the available versions are much lower (up to 2.12.3)."
+          },
+          "seconds": 13.2
+        }
+      ]
+    }
+  ]
+}

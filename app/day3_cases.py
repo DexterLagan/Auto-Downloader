@@ -38,3 +38,26 @@ CASES = [
     ("Windows 11 ISO", DEB_CD, None),
     ("Alpine virt 9.9.9 x86_64", ALPINE, None),
 ]
+
+# Held-out set (cases 21+): new sites, written AFTER the chooser fixes were designed from the first 20.
+FBSD = "https://download.freebsd.org/releases/ISO-IMAGES/"
+GNU = "https://mirrors.kernel.org/gnu/"  # ftp.gnu.org itself closes Chromium connections (PowerShell works)
+ROCKY = "https://dl.rockylinux.org/pub/rocky/9/isos/x86_64/"
+OBSD = "https://ftp.openbsd.org/pub/OpenBSD/"
+HELDOUT = [
+    ("FreeBSD 15.0 amd64 disc1 ISO", FBSD, "FreeBSD-15.0-RELEASE-amd64-disc1.iso"),
+    ("FreeBSD 14.4 amd64 memstick image", FBSD, "FreeBSD-14.4-RELEASE-amd64-memstick.img"),
+    ("FreeBSD 14.4 arm64 dvd1 ISO", FBSD, "FreeBSD-14.4-RELEASE-arm64-aarch64-dvd1.iso"),
+    ("FreeBSD 15.0 amd64 mini-memstick", FBSD, "FreeBSD-15.0-RELEASE-amd64-mini-memstick.img"),
+    ("GNU hello 2.12.2 source tar.gz", GNU + "hello/", "hello-2.12.2.tar.gz"),
+    ("GNU hello 2.10 source tar.gz", GNU + "hello/", "hello-2.10.tar.gz"),
+    ("GNU hello latest release source tar.gz", GNU + "hello/", "hello-2.12.3.tar.gz"),
+    ("GNU bash 5.3 source tar.gz", GNU, "bash-5.3.tar.gz"),
+    ("Rocky Linux 9.9 x86_64 minimal ISO", ROCKY, "Rocky-9.9-x86_64-minimal.iso"),
+    ("Rocky Linux 9 latest x86_64 dvd ISO", ROCKY, "Rocky-9-latest-x86_64-dvd.iso"),
+    ("OpenBSD 7.9 amd64 install ISO", OBSD, "install79.iso"),
+    ("OpenBSD 7.9 amd64 install USB image", OBSD, "install79.img"),
+    ("FreeBSD 99.0 amd64 disc1 ISO", FBSD, None),
+    ("GNU hello 9.9 source tar.gz", GNU + "hello/", None),
+]
+CASES = CASES + HELDOUT

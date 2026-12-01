@@ -42,7 +42,10 @@ def main(model_file, label, only=None):
             print(f"{i:2} {'OK ' if row['ok'] else 'MISS'} {title[:42]:42} -> {row.get('got')}  "
                   f"({row.get('steps')} steps, {row.get('seconds')} s)", flush=True)
     hits = sum(r["ok"] for r in rows)
+    first, held = [r for r in rows if r["n"] <= 20], [r for r in rows if r["n"] > 20]
+    print(f"first 20: {sum(r['ok'] for r in first)}/{len(first)}   held-out: {sum(r['ok'] for r in held)}/{len(held)}")
     summary = {"model": model_file, "label": label, "hits": hits, "total": len(rows),
+               "first20": [sum(r["ok"] for r in first), len(first)], "heldout": [sum(r["ok"] for r in held), len(held)],
                "wall_seconds": round(time.time() - t_all), "model_seconds": round(sum(r.get("seconds", 0) for r in rows)),
                "rows": rows}
     Path(REPO_ROOT / "results" / f"day3-{label}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
