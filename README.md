@@ -10,6 +10,22 @@ Accuracy and safety matter more than speed. It is designed to run for hours or d
 
 Day 1 (model benchmarks) and Day 2 (Playwright harness core) are done. The model does not drive the loop yet; Day 2 uses a token-matching stand-in chooser. Feasibility on the target machine was checked on 2026-11-30 (see [Target hardware](#target-hardware)).
 
+### Day 3 result (2026-12-01): model picks the link
+
+`app\llm.py` starts `llama-server` and forces each reply into a JSON schema (`action` = download / open / give_up, `link` = number, short `reason`; thinking off, temperature 0, fresh conversation per step). `app\chooser.py` builds the numbered list: the code first drops sort links, parent folders, checksum/signature/torrent files and ranks the rest by title-token overlap (at most 60 shown), then the model chooses; up to 4 steps. `app\day3_cases.py` holds 20 titles with known answers on four mirrors (Debian live/netinst/DVD, Alpine, Arch, Ubuntu), including two titles that do not exist and should be given up. Dry run: the chosen link is recorded, nothing is downloaded. Per-case traces are in `results\day3-*.json`.
+
+| Model | Correct | Wall time (20 cases) | Typical per step |
+|---|---|---|---|
+| Gemma 4 E4B | **19 / 20** | 8 min | 10-30 s |
+| Qwen3.5-9B | **18 / 20** | 15 min | 20-55 s |
+
+- **E4B's one miss:** "Alpine extended x86_64 latest release" -> picked 3.24.0 instead of the newest final release (3.24.4). The prompt says newest final release when no version is named, and the small model did not apply it.
+- **9B's two misses** (Debian live "standard" and Debian DVD-1) were navigation: it chose to open a parent folder instead of downloading or giving up, wandered up the tree and ended without a file. The queue would have caught it (no file chosen means review), but the harness should simply never offer links that go up the path.
+- Both models got every give-up case right and every two-step folder hop right (Arch, Ubuntu).
+- Caveats: the 20 cases are four well-organised mirrors with clean file names, and the code's ranking puts the best match near the top of the list, so these numbers are an upper bound for messier real sites. Small sample, so 18 vs 19 is not a meaningful difference. The 9B model is about twice as slow.
+- Bugs found and fixed while testing: pages sometimes loaded blank (no title, 0 links) while the model server was running, which looked like 9 model failures; pages are now loaded to the `load` event and retried until a link exists. The first answer key was stale (Alpine published 3.24.4 mid-test).
+- Next candidates (not applied, so as not to tune on the test set): drop links to ancestor folders in `candidates()`; for unversioned titles, sort versions in code and show the newest first.
+
 ### Day 2 result (2026-11-30)
 
 Portable Python 3.13.17 (embeddable zip), Playwright 1.65.2 and its Chromium all live under `runtime\`. Code in `app\`:

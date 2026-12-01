@@ -61,7 +61,13 @@ class Session:
         ok, reason = self.allow.check(url)
         if not ok:
             raise PermissionError(f"{url} refused: {reason}")
-        self.page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+        for attempt in range(3):  # a page that comes back blank (seen on cdimage.debian.org) is retried
+            self.page.goto(url, wait_until="load", timeout=60_000)
+            try:
+                self.page.wait_for_selector("a[href]", state="attached", timeout=10_000)
+                return
+            except Exception:
+                self.page.wait_for_timeout(1500 * (attempt + 1))
 
     def links(self) -> list[Link]:
         """Numbered, de-duplicated, allowlist-filtered link list. This is all the model ever sees."""

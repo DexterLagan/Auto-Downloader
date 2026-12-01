@@ -83,11 +83,13 @@ def check_signature(path: Path, ext: str) -> Check:
     return Check("signature", "pass" if ok else "fail", "magic bytes match" if ok else "magic bytes do not match extension")
 
 
+def toks(s: str) -> list[str]:
+    # split on anything non-alphanumeric, but keep dots between digits (version numbers like 3.24.3)
+    return [t for t in re.split(r"[^a-z0-9.]+|(?<!\d)\.|\.(?!\d)", s.lower()) if t]
+
+
 def title_score(title: str, *candidates: str) -> float:
     """0..1 score of how well the best candidate (filename, link text) covers the title's tokens."""
-    def toks(s):
-        # split on anything non-alphanumeric, but keep dots between digits (version numbers like 3.24.3)
-        return [t for t in re.split(r"[^a-z0-9.]+|(?<!\d)\.|\.(?!\d)", s.lower()) if t]
     want = toks(title)
     if not want:
         return 0.0

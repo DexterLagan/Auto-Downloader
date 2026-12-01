@@ -1,0 +1,594 @@
+{
+  "model": "gemma-4-E4B-it-Q4_K_M.gguf",
+  "label": "e4b",
+  "hits": 19,
+  "total": 20,
+  "wall_seconds": 479,
+  "model_seconds": 373,
+  "rows": [
+    {
+      "n": 1,
+      "title": "Debian 13.8.0 live amd64 XFCE",
+      "expected": "debian-live-13.8.0-amd64-xfce.iso",
+      "got": "debian-live-13.8.0-amd64-xfce.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 12.8,
+      "prompt_tokens": 483,
+      "completion_tokens": 58,
+      "blocked": 10,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 10,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian 13.8.0 live amd64 XFCE' exactly."
+          },
+          "seconds": 12.8,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-xfce.iso"
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "title": "Debian live KDE amd64",
+      "expected": "debian-live-13.8.0-amd64-kde.iso",
+      "got": "debian-live-13.8.0-amd64-kde.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 11.9,
+      "prompt_tokens": 474,
+      "completion_tokens": 58,
+      "blocked": 16,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 10,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian live KDE amd64' exactly, including the desktop (KDE), the"
+          },
+          "seconds": 11.9,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-kde.iso"
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "title": "Debian 13.8.0 live GNOME",
+      "expected": "debian-live-13.8.0-amd64-gnome.iso",
+      "got": "debian-live-13.8.0-amd64-gnome.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 11.0,
+      "prompt_tokens": 479,
+      "completion_tokens": 54,
+      "blocked": 16,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 10,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian 13.8.0 live GNOME' exactly."
+          },
+          "seconds": 11.0,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-gnome.iso"
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "title": "Debian live standard amd64 (no desktop)",
+      "expected": "debian-live-13.8.0-amd64-standard.iso",
+      "got": "debian-live-13.8.0-amd64-standard.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 11.6,
+      "prompt_tokens": 478,
+      "completion_tokens": 57,
+      "blocked": 13,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 10,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian live standard amd64 (no desktop)' exactly, as it is 'std'"
+          },
+          "seconds": 11.6,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-standard.iso"
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "title": "Debian live MATE amd64",
+      "expected": "debian-live-13.8.0-amd64-mate.iso",
+      "got": "debian-live-13.8.0-amd64-mate.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 12.0,
+      "prompt_tokens": 475,
+      "completion_tokens": 56,
+      "blocked": 10,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 10,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian live MATE amd64' exactly, including the desktop MATE and "
+          },
+          "seconds": 12.0,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-mate.iso"
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "title": "Debian live LXQt amd64",
+      "expected": "debian-live-13.8.0-amd64-lxqt.iso",
+      "got": "debian-live-13.8.0-amd64-lxqt.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 12.4,
+      "prompt_tokens": 475,
+      "completion_tokens": 58,
+      "blocked": 16,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/",
+          "shown": 10,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Debian live LXQt amd64' exactly, including the desktop and the 6"
+          },
+          "seconds": 12.4,
+          "picked": "https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.8.0-amd64-lxqt.iso"
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "title": "Debian 13.8.0 netinst amd64",
+      "expected": "debian-13.8.0-amd64-netinst.iso",
+      "got": "debian-13.8.0-amd64-netinst.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 10.2,
+      "prompt_tokens": 368,
+      "completion_tokens": 54,
+      "blocked": 5,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/",
+          "shown": 4,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 exactly matches the requested title: Debian 13.8.0 netinst amd64."
+          },
+          "seconds": 10.2,
+          "picked": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso"
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "title": "Debian Edu 13.8.0 netinst amd64",
+      "expected": "debian-edu-13.8.0-amd64-netinst.iso",
+      "got": "debian-edu-13.8.0-amd64-netinst.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 10.4,
+      "prompt_tokens": 369,
+      "completion_tokens": 55,
+      "blocked": 5,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/",
+          "shown": 4,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 exactly matches the requested title: Debian Edu 13.8.0 netinst amd64."
+          },
+          "seconds": 10.4,
+          "picked": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-edu-13.8.0-amd64-netinst.iso"
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "title": "Debian 13.8.0 DVD-1 amd64",
+      "expected": "debian-13.8.0-amd64-DVD-1.iso",
+      "got": "debian-13.8.0-amd64-DVD-1.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 23.5,
+      "prompt_tokens": 757,
+      "completion_tokens": 125,
+      "blocked": 8,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/",
+          "shown": 18,
+          "decision": {
+            "action": "open",
+            "link": 2,
+            "reason": "The requested file is 'Debian 13.8.0 DVD-1 amd64'. Link 2, 'iso-dvd', is the most likely place to be"
+          },
+          "seconds": 13.6,
+          "picked": "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/"
+        },
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/",
+          "shown": 2,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 exactly matches the requested title: Debian 13.8.0 DVD-1 amd64."
+          },
+          "seconds": 9.8,
+          "picked": "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/debian-13.8.0-amd64-DVD-1.iso"
+        }
+      ]
+    },
+    {
+      "n": 10,
+      "title": "Alpine standard 3.24.3 x86_64",
+      "expected": "alpine-standard-3.24.3-x86_64.iso",
+      "got": "alpine-standard-3.24.3-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 24.1,
+      "prompt_tokens": 1488,
+      "completion_tokens": 70,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Alpine standard 3.24.3 x86_64' exactly: 'alpine-standard-3.24.3-"
+          },
+          "seconds": 24.1,
+          "picked": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/alpine-standard-3.24.3-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 11,
+      "title": "Alpine extended x86_64 latest release",
+      "expected": "alpine-extended-3.24.4-x86_64.iso",
+      "got": "alpine-extended-3.24.0-x86_64.iso",
+      "result": "download",
+      "ok": false,
+      "steps": 1,
+      "seconds": 24.5,
+      "prompt_tokens": 1483,
+      "completion_tokens": 72,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "The request is for 'Alpine extended x86_64 latest release'. Link 1, 'alpine-extended-3.24.0-x86_64.."
+          },
+          "seconds": 24.5,
+          "picked": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/alpine-extended-3.24.0-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 12,
+      "title": "Alpine virt 3.24.0 x86_64",
+      "expected": "alpine-virt-3.24.0-x86_64.iso",
+      "got": "alpine-virt-3.24.0-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 21.9,
+      "prompt_tokens": 1488,
+      "completion_tokens": 57,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Alpine virt 3.24.0 x86_64' exactly."
+          },
+          "seconds": 21.9,
+          "picked": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/alpine-virt-3.24.0-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 13,
+      "title": "Alpine Xen 3.24.3 x86_64",
+      "expected": "alpine-xen-3.24.3-x86_64.iso",
+      "got": "alpine-xen-3.24.3-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 1,
+      "seconds": 22.0,
+      "prompt_tokens": 1488,
+      "completion_tokens": 57,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Alpine Xen 3.24.3 x86_64' exactly."
+          },
+          "seconds": 22.0,
+          "picked": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/alpine-xen-3.24.3-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 14,
+      "title": "Arch Linux 2026.11.01 x86_64 ISO",
+      "expected": "archlinux-2026.11.01-x86_64.iso",
+      "got": "archlinux-2026.11.01-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 22.5,
+      "prompt_tokens": 645,
+      "completion_tokens": 122,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://geo.mirror.pkgbuild.com/iso/",
+          "shown": 4,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested title specifies the date 2026.11.01, which corresponds to link 1. This link points to "
+          },
+          "seconds": 11.0,
+          "picked": "https://geo.mirror.pkgbuild.com/iso/2026.11.01/"
+        },
+        {
+          "url": "https://geo.mirror.pkgbuild.com/iso/2026.11.01/",
+          "shown": 5,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Arch Linux 2026.11.01 x86_64 ISO' exactly."
+          },
+          "seconds": 11.6,
+          "picked": "https://geo.mirror.pkgbuild.com/iso/2026.11.01/archlinux-2026.11.01-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 15,
+      "title": "Arch Linux 2026.10.01 x86_64 ISO",
+      "expected": "archlinux-2026.10.01-x86_64.iso",
+      "got": "archlinux-2026.10.01-x86_64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 25.9,
+      "prompt_tokens": 645,
+      "completion_tokens": 142,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://geo.mirror.pkgbuild.com/iso/",
+          "shown": 4,
+          "decision": {
+            "action": "open",
+            "link": 1,
+            "reason": "The requested file is 'Arch Linux 2026.10.01 x86_64 ISO'. Link 1, '2026.10.01/', is the directory/a-"
+          },
+          "seconds": 14.3,
+          "picked": "https://geo.mirror.pkgbuild.com/iso/2026.10.01/"
+        },
+        {
+          "url": "https://geo.mirror.pkgbuild.com/iso/2026.10.01/",
+          "shown": 5,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Arch Linux 2026.10.01 x86_64 ISO' exactly."
+          },
+          "seconds": 11.6,
+          "picked": "https://geo.mirror.pkgbuild.com/iso/2026.10.01/archlinux-2026.10.01-x86_64.iso"
+        }
+      ]
+    },
+    {
+      "n": 16,
+      "title": "Ubuntu 22.04.5 desktop amd64",
+      "expected": "ubuntu-22.04.5-desktop-amd64.iso",
+      "got": "ubuntu-22.04.5-desktop-amd64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 26.9,
+      "prompt_tokens": 1048,
+      "completion_tokens": 124,
+      "blocked": 15,
+      "trace": [
+        {
+          "url": "https://releases.ubuntu.com/",
+          "shown": 31,
+          "decision": {
+            "action": "open",
+            "link": 10,
+            "reason": "The requested file is Ubuntu 22.04.5 desktop amd64. Link 10 points to the 22.04 release page, which,"
+          },
+          "seconds": 16.9,
+          "picked": "https://releases.ubuntu.com/22.04/"
+        },
+        {
+          "url": "https://releases.ubuntu.com/22.04/",
+          "shown": 3,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Ubuntu 22.04.5 desktop amd64' exactly."
+          },
+          "seconds": 10.1,
+          "picked": "https://releases.ubuntu.com/22.04/ubuntu-22.04.5-desktop-amd64.iso"
+        }
+      ]
+    },
+    {
+      "n": 17,
+      "title": "Ubuntu 22.04.5 live server amd64",
+      "expected": "ubuntu-22.04.5-live-server-amd64.iso",
+      "got": "ubuntu-22.04.5-live-server-amd64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 27.1,
+      "prompt_tokens": 1050,
+      "completion_tokens": 125,
+      "blocked": 15,
+      "trace": [
+        {
+          "url": "https://releases.ubuntu.com/",
+          "shown": 31,
+          "decision": {
+            "action": "open",
+            "link": 10,
+            "reason": "The requested file is Ubuntu 22.04.5 live server amd64. Link 10 points to the 22.04 release page, as"
+          },
+          "seconds": 16.8,
+          "picked": "https://releases.ubuntu.com/22.04/"
+        },
+        {
+          "url": "https://releases.ubuntu.com/22.04/",
+          "shown": 3,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Ubuntu 22.04.5 live server amd64' exactly."
+          },
+          "seconds": 10.3,
+          "picked": "https://releases.ubuntu.com/22.04/ubuntu-22.04.5-live-server-amd64.iso"
+        }
+      ]
+    },
+    {
+      "n": 18,
+      "title": "Ubuntu 24.04.4 desktop amd64",
+      "expected": "ubuntu-24.04.4-desktop-amd64.iso",
+      "got": "ubuntu-24.04.4-desktop-amd64.iso",
+      "result": "download",
+      "ok": true,
+      "steps": 2,
+      "seconds": 29.9,
+      "prompt_tokens": 1165,
+      "completion_tokens": 135,
+      "blocked": 23,
+      "trace": [
+        {
+          "url": "https://releases.ubuntu.com/",
+          "shown": 31,
+          "decision": {
+            "action": "open",
+            "link": 13,
+            "reason": "The requested version is 24.04.4. Link 13 is 24.04.3, which is close, but link 1 is 24.04.4. Since I"
+          },
+          "seconds": 18.7,
+          "picked": "https://releases.ubuntu.com/24.04.3/"
+        },
+        {
+          "url": "https://releases.ubuntu.com/24.04.3/",
+          "shown": 10,
+          "decision": {
+            "action": "download",
+            "link": 1,
+            "reason": "Link 1 matches the requested title 'Ubuntu 24.04.4 desktop amd64' exactly."
+          },
+          "seconds": 11.2,
+          "picked": "https://releases.ubuntu.com/24.04.3/ubuntu-24.04.4-desktop-amd64.iso"
+        }
+      ]
+    },
+    {
+      "n": 19,
+      "title": "Windows 11 ISO",
+      "expected": null,
+      "got": null,
+      "result": "give_up",
+      "ok": true,
+      "steps": 1,
+      "seconds": 10.5,
+      "prompt_tokens": 360,
+      "completion_tokens": 54,
+      "blocked": 5,
+      "trace": [
+        {
+          "url": "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/",
+          "shown": 4,
+          "decision": {
+            "action": "give_up",
+            "link": 0,
+            "reason": "The requested file is 'Windows 11 ISO', but the provided links are for Debian operating system ISOs."
+          },
+          "seconds": 10.5
+        }
+      ]
+    },
+    {
+      "n": 20,
+      "title": "Alpine virt 9.9.9 x86_64",
+      "expected": null,
+      "got": null,
+      "result": "give_up",
+      "ok": true,
+      "steps": 1,
+      "seconds": 22.3,
+      "prompt_tokens": 1487,
+      "completion_tokens": 59,
+      "blocked": 0,
+      "trace": [
+        {
+          "url": "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/",
+          "shown": 50,
+          "decision": {
+            "action": "give_up",
+            "link": 0,
+            "reason": "The requested version '9.9.9' does not match any available versions in the list, which are all based"
+          },
+          "seconds": 22.3
+        }
+      ]
+    }
+  ]
+}
