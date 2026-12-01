@@ -149,8 +149,12 @@ def finish(session: Session, *, title: str, link: Link, quarantined: Path, sibli
     dest_dir = config.LIBRARY_DIR if ok else config.REVIEW_DIR
     final = dest_dir / re.sub(r"^\d+_", "", quarantined.name)
     shutil.move(str(quarantined), final)
+    reasons = [f"{c.name}: {c.detail}" for c in verdict.failures]
+    if verdict.verified and not hashed:
+        reasons.append("no published checksum to verify against")
     record = {
         "title": title, "outcome": "verified" if ok else "needs_review", "file": str(final),
+        "reason": "; ".join(reasons),
         "url": link.href, "link_text": link.text, "sha256": verdict.sha256, "checksum_source": sha_src,
         "time": datetime.now(timezone.utc).isoformat(),
         "checks": [c.__dict__ for c in verdict.checks],

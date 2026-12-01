@@ -8,8 +8,30 @@ Accuracy and safety matter more than speed. It is designed to run for hours or d
 
 ## Status
 
-Day 1 (model benchmarks) and Day 2 (Playwright harness core) are done. The model does not drive the loop yet; Day 2 uses a token-matching stand-in chooser. Feasibility on the target machine was checked on 2026-11-30 (see [Target hardware](#target-hardware)).
+Day 1 to Day 3 and Week 2 are done: benchmarks, harness core, model-driven link choice, ClamAV, job store, worker and web page. Still open: playbooks, download watchdog, one-command setup. Feasibility on the target machine was checked on 2026-11-30 (see [Target hardware](#target-hardware)).
 
+### Week 2 result (2026-12-01): ClamAV, store, worker, web page
+
+Run it: `.\run.ps1`, then open http://127.0.0.1:8800 (local only).
+
+| Piece | What it does |
+|---|---|
+| `runtime\clamav\` | Portable ClamAV 1.5.5 (Windows x64 zip) with its own `freshclam.conf`; signatures (about 110 MB) are in `runtime\clamav\db`. Refresh with `runtime\clamav\freshclam.exe --config-file=runtime\clamav\freshclam.conf`. |
+| `app\verify.py` | `clamscan` is now a real check on every file. It fails closed: infected, scan error, timeout, or missing database all mean "fail" and the file goes to review. |
+| `app\store.py` | SQLite (`data\autodl.db`): source profiles (named domain sets) and jobs with status queued / searching / downloading / verifying / verified / needs review / discarded, plus reason and details. Jobs left mid-flight by a crash are re-queued at start-up. |
+| `app\worker.py` | One job at a time: model finds the link, download to quarantine, verify, file in library or review. Starts `llama-server` on the first job and stops it after 10 idle minutes. Review actions: accept (moves the file to the library), retry, discard (deletes the file). |
+| `app\web.py`, `app\index.html` | FastAPI plus one HTML page: profile editor, job entry (titles one per line, or CSV `title,hint_url,min_mb,max_mb,sha256`), progress table, review queue. No Node, no build step. |
+
+Safety of the page itself: bound to 127.0.0.1; requests with a foreign `Host` header are refused (DNS rebinding); every write needs an `X-AutoDL` header, which other websites cannot send (cross-site writes); profile domains must be bare host names; accept and discard only touch files inside the review folder.
+
+Tested end to end on the Alpine mirror with three jobs: (1) `Alpine virt 3.24.4 x86_64` with a size range went to the library with all checks passing including ClamAV; (2) `Windows 11 ISO` was not found, so it went to the review queue with the model's reason; (3) a job with a deliberately wrong sha256 downloaded the file, failed the hash check, and landed in the review folder with the mismatch as the reason, then discard removed the file. Accept was tested on a stand-in file, and an accept pointing outside the review folder was refused. Default model is Gemma 4 E4B (`AUTODL_MODEL` overrides).
+
+Not done or not verified:
+- ClamAV detection of an actual infection was not exercised: Windows Defender removed the EICAR test file before ClamAV could open it (which `clamscan` reported as a scan error, so the fail-closed path is proven, not the "infected" path).
+- No download watchdog yet: a stalled huge download has no per-file timeout or resume, and there is no disk quota on quarantine.
+- No checksum-less approval flow beyond "accept" in the review queue; no authentication on the page (relies on being local-only).
+- `setup.ps1` (one-command bootstrap of `runtime\` and `models\`) is not written; the pieces were installed by hand this week.
+- Site playbooks, replayable paths and the ad-blocker extension test are still to do.
 ### Day 3 result (2026-12-01): model picks the link
 
 `app\llm.py` starts `llama-server` and forces each reply into a JSON schema (`action` = download / open / give_up, `link` = number, short `reason`; thinking off, temperature 0, fresh conversation per step). `app\chooser.py` builds the numbered list: the code first drops sort links, links up the folder tree, and checksum/signature/torrent files, ranks the rest by title-token overlap (at most 60 shown; for titles with no version, equal matches are ordered newest final release first), then the model chooses; up to 4 steps. Dry run: the chosen link is recorded, nothing is downloaded. Cases are in `app\day3_cases.py`, per-case traces in `results\day3-*-v3.json` (`-v3` = after the chooser fixes and the retry logic below; first-pass results are in `results\day3-e4b.json` and `day3-qwen9b.json`).
@@ -212,4 +234,5 @@ Earlier expectation: the 9B model fits (about 12-13 GB total in use). Rough esti
 - **Pop-up chains through allowlisted ad hosts:** keep the blocklist current, log blocked requests.
 - **Bad playbook notes:** approval required before any auto-proposed note is saved.
 - **Windows vs. spec wording:** the spec mentions a virtual display and an OS package manager; on Windows use the ClamAV Windows build and test the ad-blocker approach separately.
+
 

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto-Downloader</title>
+<style>
+  :root { --bg:#fafafa; --fg:#1d1d1f; --mut:#6b6b70; --card:#fff; --line:#dcdce0; --acc:#2557d6; --ok:#1a7f37; --warn:#9a6700; --bad:#c62828; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16171a; --fg:#e8e8ea; --mut:#9a9aa2; --card:#1f2024; --line:#34353b; --acc:#7aa2ff; --ok:#4cc26a; --warn:#e3b341; --bad:#ff7b72; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:15px; margin:0 0 10px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; color:var(--mut); margin-bottom:16px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:16px; }
+  label { display:block; font-size:12px; color:var(--mut); margin:8px 0 3px; }
+  input, textarea, select { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; }
+  textarea { min-height:90px; font-family:ui-monospace, Consolas, monospace; font-size:13px; }
+  button { padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); font:inherit; cursor:pointer; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.danger { color:var(--bad); }
+  button:disabled { opacity:.5; cursor:default; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
+  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--mut); font-weight:600; }
+  .scroll { overflow-x:auto; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; border:1px solid var(--line); white-space:nowrap; }
+  .verified { color:var(--ok); border-color:var(--ok); } .needs_review { color:var(--warn); border-color:var(--warn); }
+  .searching, .downloading, .verifying { color:var(--acc); border-color:var(--acc); } .discarded { color:var(--mut); }
+  .mut { color:var(--mut); } .small { font-size:12px; } .row { display:flex; gap:6px; flex-wrap:wrap; }
+  .url { word-break:break-all; } #msg { min-height:20px; } .err { color:var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Auto-Downloader</h1>
+  <div class="bar" id="bar"></div>
+  <div id="msg" class="small"></div>
+
+  <div class="grid">
+    <section>
+      <h2>Source profiles</h2>
+      <div id="profiles" class="small"></div>
+      <label for="pname">New profile name</label><input id="pname" placeholder="Debian and Alpine mirrors">
+      <label for="pdomains">Allowed domains, one per line (hostnames only; subdomains are included)</label>
+      <textarea id="pdomains" placeholder="cdimage.debian.org&#10;dl-cdn.alpinelinux.org"></textarea>
+      <p><button class="primary" id="addProfile">Save profile</button></p>
+    </section>
+    <section>
+      <h2>Add jobs</h2>
+      <label for="jprofile">Source profile</label><select id="jprofile"></select>
+      <label for="jtext">Titles, one per line &mdash; or CSV starting with <code>title,hint_url,min_mb,max_mb,sha256</code></label>
+      <textarea id="jtext" placeholder="Debian 13.8.0 netinst amd64&#10;Alpine virt 3.24.4 x86_64"></textarea>
+      <p><button class="primary" id="addJobs">Queue jobs</button></p>
+    </section>
+  </div>
+
+  <section>
+    <h2>Review queue <span class="mut small" id="reviewCount"></span></h2>
+    <div class="scroll"><table><thead><tr><th>Title</th><th>Why it needs review</th><th>File / link</th><th></th></tr></thead><tbody id="review"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>All jobs</h2>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Title</th><th>Profile</th><th>Status</th><th>Reason / result</th></tr></thead><tbody id="jobs"></tbody></table></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const H = {'Content-Type':'application/json','X-AutoDL':'1'};
+let state = null;
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); }
+  for (const k of kids) e.append(k);
+  return e;
+}
+function say(text, bad) { $('msg').textContent = text || ''; $('msg').className = 'small' + (bad ? ' err' : ''); }
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: H, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || data.error || r.statusText);
+  return data;
+}
+async function act(fn, ok) { try { await fn(); if (ok) say(ok); await load(); } catch (e) { say(e.message, true); } }
+
+function pill(s) { return el('span', { class: 'pill ' + s }, s.replace('_', ' ')); }
+
+function render() {
+  const s = state, c = s.counts, w = s.worker;
+  const bar = $('bar'); bar.replaceChildren(
+    el('span', {}, w.current ? `Working on job #${w.current}` : (w.paused ? 'Paused' : 'Idle')),
+    el('span', {}, `Model: ${w.model}${w.model_running ? ' (loaded)' : ' (loads on first job)'}`),
+    ...['queued','searching','downloading','verifying','verified','needs_review','discarded'].filter(k => c[k]).map(k => el('span', {}, pill(k), ' ' + c[k])),
+    el('button', { onclick: () => act(() => api('POST', '/api/worker/' + (w.paused ? 'resume' : 'pause'))) }, w.paused ? 'Resume' : 'Pause'),
+    ...(w.last_error ? [el('span', { class: 'err' }, 'Last error: ' + w.last_error)] : []));
+
+  const pl = $('profiles'); pl.replaceChildren(...(s.profiles.length ? s.profiles.map(p =>
+    el('div', { class: 'row', style: 'margin-bottom:6px;align-items:center' },
+      el('b', {}, p.name), el('span', { class: 'mut' }, p.domains.join(', ')),
+      el('button', { class: 'danger small', onclick: () => confirm('Delete profile ' + p.name + '?') && act(() => api('DELETE', '/api/profiles/' + p.id)) }, 'Delete'))) : [el('span', { class: 'mut' }, 'No profiles yet. Create one first.')]));
+  const sel = $('jprofile'), keep = sel.value;
+  sel.replaceChildren(...s.profiles.map(p => el('option', { value: p.id }, p.name))); if (keep) sel.value = keep;
+
+  const review = s.jobs.filter(j => j.status === 'needs_review');
+  $('reviewCount').textContent = review.length ? `(${review.length})` : '';
+  $('review').replaceChildren(...(review.length ? review.map(j => el('tr', {},
+    el('td', {}, j.title), el('td', { class: 'small' }, j.reason || ''),
+    el('td', { class: 'small url' }, j.file_path || '', j.file_path && j.chosen_url ? el('br') : '', j.chosen_url || ''),
+    el('td', {}, el('div', { class: 'row' },
+      ...(j.file_path ? [el('button', { onclick: () => confirm('Accept this file into the library without full verification?') && act(() => api('POST', `/api/jobs/${j.id}/accept`), 'Accepted.') }, 'Accept')] : []),
+      el('button', { onclick: () => act(() => api('POST', `/api/jobs/${j.id}/retry`), 'Queued again.') }, 'Retry'),
+      el('button', { class: 'danger', onclick: () => confirm('Discard this job and delete its file?') && act(() => api('POST', `/api/jobs/${j.id}/discard`)) }, 'Discard'))))) :
+    [el('tr', {}, el('td', { colspan: 4, class: 'mut' }, 'Nothing waiting for review.'))]));
+
+  $('jobs').replaceChildren(...(s.jobs.length ? s.jobs.map(j => el('tr', {},
+    el('td', {}, String(j.id)), el('td', {}, j.title), el('td', { class: 'small mut' }, j.profile_name), el('td', {}, pill(j.status)),
+    el('td', { class: 'small url' }, j.status === 'verified' ? (j.file_path || '') : (j.reason || '')))) :
+    [el('tr', {}, el('td', { colspan: 5, class: 'mut' }, 'No jobs yet.'))]));
+}
+
+async function load() { try { state = await api('GET', '/api/state'); render(); } catch (e) { say('Cannot reach the service: ' + e.message, true); } }
+
+$('addProfile').onclick = () => act(async () => {
+  await api('POST', '/api/profiles', { name: $('pname').value, domains: $('pdomains').value.split(/\r?\n/).filter(x => x.trim()) });
+  $('pname').value = ''; $('pdomains').value = '';
+}, 'Profile saved.');
+$('addJobs').onclick = () => act(async () => {
+  const r = await api('POST', '/api/jobs', { profile_id: +$('jprofile').value, text: $('jtext').value });
+  $('jtext').value = ''; say(`Queued ${r.added} job(s).`);
+});
+load(); setInterval(load, 3000);
+</script>
+</body>
+</html>

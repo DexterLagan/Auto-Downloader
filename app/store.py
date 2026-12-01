@@ -1,0 +1,140 @@
+"""SQLite store for source profiles and jobs. One connection, guarded by a lock (worker + web threads)."""
+import csv
+import io
+import json
+import sqlite3
+import threading
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+
+from .config import REPO_ROOT
+
+DB_PATH = REPO_ROOT / "data" / "autodl.db"
+STATUSES = ("queued", "searching", "downloading", "verifying", "verified", "needs_review", "discarded")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS profiles (
+  id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, domains TEXT NOT NULL, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS jobs (
+  id INTEGER PRIMARY KEY, profile_id INTEGER NOT NULL REFERENCES profiles(id),
+  title TEXT NOT NULL, hint_url TEXT, min_mb REAL, max_mb REAL, sha256 TEXT,
+  status TEXT NOT NULL DEFAULT 'queued', reason TEXT DEFAULT '', chosen_url TEXT, file_path TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0, detail TEXT DEFAULT '{}', created TEXT NOT NULL, updated TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+"""
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def clean_domain(d: str) -> str:
+    """Accept 'example.org' only (a bare hostname). Reject schemes, paths, ports, wildcards."""
+    d = d.strip().lower()
+    if not d or any(c in d for c in "/:*@ ?#") or "." not in d or d.startswith(".") or d.endswith("."):
+        raise ValueError(f"not a plain domain name: {d!r}")
+    return d
+
+
+class Store:
+    def __init__(self, path=DB_PATH):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        with self.lock:
+            self.db.executescript(SCHEMA)
+            # a crash can leave jobs mid-flight; put them back in the queue on startup
+            self.db.execute("UPDATE jobs SET status='queued', reason='restarted' "
+                            "WHERE status IN ('searching','downloading','verifying')")
+            self.db.commit()
+
+    def _q(self, sql, args=(), commit=False):
+        with self.lock:
+            cur = self.db.execute(sql, args)
+            if commit:
+                self.db.commit()
+            return cur
+
+    # --- profiles ------------------------------------------------------
+    def add_profile(self, name: str, domains: list[str]) -> int:
+        doms = sorted({clean_domain(d) for d in domains})
+        if not name.strip() or not doms:
+            raise ValueError("a profile needs a name and at least one domain")
+        cur = self._q("INSERT INTO profiles(name,domains,created) VALUES(?,?,?)",
+                      (name.strip(), json.dumps(doms), now()), commit=True)
+        return cur.lastrowid
+
+    def profiles(self):
+        return [{**dict(r), "domains": json.loads(r["domains"])} for r in self._q("SELECT * FROM profiles ORDER BY name")]
+
+    def profile(self, pid: int):
+        r = self._q("SELECT * FROM profiles WHERE id=?", (pid,)).fetchone()
+        return {**dict(r), "domains": json.loads(r["domains"])} if r else None
+
+    def delete_profile(self, pid: int):
+        if self._q("SELECT 1 FROM jobs WHERE profile_id=? AND status IN ('queued','searching','downloading','verifying')",
+                   (pid,)).fetchone():
+            raise ValueError("profile has active jobs")
+        self._q("DELETE FROM profiles WHERE id=?", (pid,), commit=True)
+
+    # --- jobs ----------------------------------------------------------
+    def add_jobs(self, profile_id: int, text: str) -> int:
+        """`text` is either one title per line, or CSV with header title,hint_url,min_mb,max_mb,sha256."""
+        text = text.strip()
+        if not text:
+            return 0
+        rows = []
+        if text.lower().startswith("title,"):
+            for r in csv.DictReader(io.StringIO(text)):
+                rows.append(r)
+        else:
+            rows = [{"title": ln.strip()} for ln in text.splitlines() if ln.strip()]
+        n = 0
+        for r in rows:
+            title = (r.get("title") or "").strip()
+            if not title:
+                continue
+            hint = (r.get("hint_url") or "").strip() or None
+            if hint and urlparse(hint).scheme not in ("http", "https"):
+                raise ValueError(f"hint_url must be http(s): {hint}")
+            num = lambda k: float(r[k]) if (r.get(k) or "").strip() else None
+            sha = (r.get("sha256") or "").strip().lower() or None
+            if sha and (len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha)):
+                raise ValueError(f"bad sha256 for {title!r}")
+            self._q("INSERT INTO jobs(profile_id,title,hint_url,min_mb,max_mb,sha256,created,updated) VALUES(?,?,?,?,?,?,?,?)",
+                    (profile_id, title, hint, num("min_mb"), num("max_mb"), sha, now(), now()))
+            n += 1
+        with self.lock:
+            self.db.commit()
+        return n
+
+    def jobs(self, status=None):
+        sql = ("SELECT j.*, p.name AS profile_name FROM jobs j JOIN profiles p ON p.id=j.profile_id "
+               + ("WHERE j.status=? " if status else "") + "ORDER BY j.id DESC")
+        return [self._job(r) for r in self._q(sql, (status,) if status else ())]
+
+    def job(self, jid: int):
+        r = self._q("SELECT j.*, p.name AS profile_name FROM jobs j JOIN profiles p ON p.id=j.profile_id WHERE j.id=?",
+                    (jid,)).fetchone()
+        return self._job(r) if r else None
+
+    @staticmethod
+    def _job(r):
+        d = dict(r)
+        d["detail"] = json.loads(d["detail"] or "{}")
+        return d
+
+    def next_queued(self):
+        r = self._q("SELECT id FROM jobs WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
+        return self.job(r["id"]) if r else None
+
+    def update(self, jid: int, **fields):
+        if "detail" in fields:
+            fields["detail"] = json.dumps(fields["detail"])
+        fields["updated"] = now()
+        cols = ", ".join(f"{k}=?" for k in fields)
+        self._q(f"UPDATE jobs SET {cols} WHERE id=?", (*fields.values(), jid), commit=True)
+
+    def counts(self):
+        return {r["status"]: r["n"] for r in self._q("SELECT status, COUNT(*) n FROM jobs GROUP BY status")}

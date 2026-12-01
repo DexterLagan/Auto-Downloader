@@ -2,10 +2,11 @@
 import difflib
 import hashlib
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import ALLOWED_EXTENSIONS
+from .config import ALLOWED_EXTENSIONS, REPO_ROOT
 
 CHUNK = 1024 * 1024
 
@@ -107,8 +108,34 @@ def title_score(title: str, *candidates: str) -> float:
     return best
 
 
+CLAMSCAN = REPO_ROOT / "runtime" / "clamav" / "clamscan.exe"
+CLAMDB = REPO_ROOT / "runtime" / "clamav" / "db"
+
+
+def parse_clamscan(returncode: int, output: str) -> Check:
+    """clamscan exit codes: 0 clean, 1 infected, anything else = could not scan. Fails closed."""
+    if returncode == 0:
+        return Check("clamav", "pass", "no threats found")
+    if returncode == 1:
+        hit = next((ln.strip() for ln in output.splitlines() if ln.strip().endswith("FOUND")), "infected")
+        return Check("clamav", "fail", hit)
+    tail = " ".join(output.strip().splitlines()[-2:])[:200]
+    return Check("clamav", "fail", f"scan error (exit {returncode}): {tail}")
+
+
+def clamav_check(path: Path, timeout: int = 4 * 3600) -> Check:
+    if not CLAMSCAN.exists() or not (CLAMDB / "main.cvd").exists():
+        return Check("clamav", "fail", "ClamAV or its signature database is not installed")
+    try:
+        p = subprocess.run([str(CLAMSCAN), f"--database={CLAMDB}", "--no-summary", str(path)],
+                           capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return Check("clamav", "fail", "scan timed out")
+    return parse_clamscan(p.returncode, p.stdout + p.stderr)
+
+
 def verify_file(path: Path, *, title: str, link_text: str, min_mb: float | None, max_mb: float | None,
-                expected_sha256: str | None, min_title_score: float = 0.8) -> Verdict:
+                expected_sha256: str | None, min_title_score: float = 0.8, scan: bool = True) -> Verdict:
     v = Verdict()
     ext = path.suffix.lower()
     v.add("extension", "pass" if ext in ALLOWED_EXTENSIONS else "fail", ext or "none")
@@ -131,5 +158,8 @@ def verify_file(path: Path, *, title: str, link_text: str, min_mb: float | None,
     else:
         v.add("sha256", "fail", f"got {v.sha256}, expected {expected_sha256.lower()}")
 
-    v.add("clamav", "skipped", "not wired in yet (Week 2)")
+    if scan:
+        v.checks.append(clamav_check(path))
+    else:
+        v.add("clamav", "skipped", "scan disabled")
     return v
