@@ -265,5 +265,21 @@ Tested from an empty folder (clean `AUTODL_HOME`): all five steps completed, a k
 stopped, the engine started and the window moved to the page. Note: the ClamAV zip hash comes from the same GitHub release,
 so it guards against corruption but not a compromised release; verifying Cisco's `.sig` is still open.
 
-Next: NSIS current-user installer with a "launch" checkbox (bundle Python and `app\`), release workflow.
+### Installer and releases
+
+    scripts\build-bundle.ps1        # embedded Python 3.13.17 + packages + app\  ->  src-tauri\bundle\ (146 MB)
+    cd src-tauri; cargo tauri build # -> target\release\bundle\nsis\Auto-Downloader_<version>_x64-setup.exe (about 41 MB)
+
+The NSIS installer installs for the current user only (no admin prompt, `%LOCALAPPDATA%\Programs\Auto-Downloader`),
+adds a Start menu entry and shows the standard "Run Auto-Downloader" checkbox on its last page; that first launch does the
+downloads above. The 41 MB installer holds only the shell, Python and `app\`; the model, ClamAV and Chromium come on first run.
+Data (model, ClamAV, Chromium, job database) lives in `%LOCALAPPDATA%\Auto-Downloader`, and the uninstaller removes it only
+if "Delete the application data" is ticked. The downloads folder is never touched.
+`.github/workflows/release.yml` builds the same installer when a `v*` tag is pushed and attaches it to a draft release with a sha256 file.
+
+Tested locally: silent install to a folder, launch of the installed exe (bundled Python served the page), silent uninstall
+(files, Start menu entry and uninstall registration removed). Not tested: the wizard pages by eye (the generated script does
+include the finish-page run checkbox), the GitHub Actions workflow (not yet run), and an install on a machine without this setup.
+Installers are unsigned, so Windows SmartScreen will warn on first run.
+
 
