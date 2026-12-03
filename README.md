@@ -248,4 +248,22 @@ Developer run (needs Rust + MSVC build tools; `cargo install tauri-cli --version
     $env:AUTODL_HOME = (Get-Location)      # where runtime\, models\ and data\ live (installed: %LOCALAPPDATA%\Auto-Downloader)
     cd src-tauri; cargo run
 
-Next: first-run downloader (model, ClamAV, Chromium), NSIS current-user installer with "launch" checkbox, release workflow.
+### First-run setup (`src-tauri/src/setup.rs`)
+
+On every launch the shell checks for what the engine needs and fetches only what is missing. The splash page shows
+progress; downloads resume from a `.part` file and are checked before use.
+
+| Piece | Source | Check |
+|---|---|---|
+| llama.cpp b12859 (pinned, the tested build) | ggml-org GitHub release | pinned sha256 |
+| Gemma 4 E4B Q4_K_M (4.6 GiB) | Hugging Face `unsloth/gemma-4-E4B-it-GGUF` | pinned sha256 |
+| ClamAV (latest Windows x64) | Cisco-Talos GitHub release, looked up at install time | sha256 from the release API |
+| Virus signatures | `freshclam`, refreshed when older than 24 h | ClamAV's own signature check |
+| Chromium | `playwright install chromium` | Playwright's own |
+
+Tested from an empty folder (clean `AUTODL_HOME`): all five steps completed, a killed model download resumed from where it
+stopped, the engine started and the window moved to the page. Note: the ClamAV zip hash comes from the same GitHub release,
+so it guards against corruption but not a compromised release; verifying Cisco's `.sig` is still open.
+
+Next: NSIS current-user installer with a "launch" checkbox (bundle Python and `app\`), release workflow.
+

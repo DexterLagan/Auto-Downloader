@@ -12,10 +12,15 @@ use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, RunEvent};
+
+mod setup;
+
+static BOOTING: AtomicBool = AtomicBool::new(false);
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const START_TIMEOUT: Duration = Duration::from_secs(60);
@@ -113,9 +118,8 @@ fn add_to_job(job: usize, child: &Child) {
     }
 }
 
-fn start_backend(handle: &AppHandle) -> Result<String, String> {
-    let home = app_home();
-    let (py, cwd) = find_engine(handle, &home)?;
+fn start_backend(handle: &AppHandle, home: &Path, py: &Path, cwd: &Path) -> Result<String, String> {
+    let home = home.to_path_buf();
     let port = free_port()?;
     let token = random_token();
 
@@ -123,9 +127,12 @@ fn start_backend(handle: &AppHandle) -> Result<String, String> {
     let log = File::create(home.join("data").join("backend.log")).map_err(|e| e.to_string())?;
     let log2 = log.try_clone().map_err(|e| e.to_string())?;
 
-    let child = Command::new(&py)
+    if let Some(mut old) = handle.state::<Backend>().child.lock().unwrap().take() {
+        let _ = old.kill(); // a retry after a failed start
+    }
+    let child = Command::new(py)
         .args(["-m", "app.web"])
-        .current_dir(&cwd)
+        .current_dir(cwd)
         .env("AUTODL_HOME", &home)
         .env("AUTODL_ROOT", downloads_root())
         .env("AUTODL_PORT", port.to_string())
@@ -157,8 +164,48 @@ fn start_backend(handle: &AppHandle) -> Result<String, String> {
     Err(format!("the engine did not answer within {} s. See {}", START_TIMEOUT.as_secs(), home.join("data").join("backend.log").display()))
 }
 
+/// Show progress on the splash page.
+fn splash(handle: &AppHandle, js: &str) {
+    if let Some(win) = handle.get_webview_window("main") {
+        let _ = win.eval(js);
+    }
+}
+
+/// Setup (downloads), then start the engine, then show it. Runs on its own thread.
+fn boot(handle: AppHandle) {
+    let home = app_home();
+    splash(&handle, "window.reset && window.reset()");
+    let result = (|| {
+        let (py, cwd) = find_engine(&handle, &home)?;
+        let report = |label: &str, step: usize, steps: usize, done: u64, total: u64| {
+            let msg = serde_json::json!({"label": label, "step": step, "steps": steps, "done": done, "total": total});
+            splash(&handle, &format!("window.setup({msg})"));
+        };
+        setup::ensure_all(&setup::Ctx { home: &home, python: &py, cwd: &cwd, report: &report })?;
+        splash(&handle, "window.starting && window.starting()");
+        start_backend(&handle, &home, &py, &cwd)
+    })();
+    match result {
+        Ok(url) => {
+            if let Some(win) = handle.get_webview_window("main") {
+                let _ = win.navigate(url.parse().expect("valid url"));
+            }
+        }
+        Err(msg) => splash(&handle, &format!("window.showError({})", serde_json::to_string(&msg).unwrap())),
+    }
+    BOOTING.store(false, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn retry(handle: AppHandle) {
+    if !BOOTING.swap(true, Ordering::SeqCst) {
+        std::thread::spawn(move || boot(handle));
+    }
+}
+
 fn main() {
     let app = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![retry])
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
@@ -167,20 +214,9 @@ fn main() {
         }))
         .setup(|app| {
             app.manage(Backend { child: Mutex::new(None), job: make_job() });
+            BOOTING.store(true, Ordering::SeqCst);
             let handle = app.handle().clone();
-            std::thread::spawn(move || {
-                let result = start_backend(&handle);
-                let Some(win) = handle.get_webview_window("main") else { return };
-                match result {
-                    Ok(url) => {
-                        let _ = win.navigate(url.parse().expect("valid url"));
-                    }
-                    Err(msg) => {
-                        let js = format!("window.showError({})", serde_json::to_string(&msg).unwrap());
-                        let _ = win.eval(&js);
-                    }
-                }
-            });
+            std::thread::spawn(move || boot(handle));
             Ok(())
         })
         .build(tauri::generate_context!())

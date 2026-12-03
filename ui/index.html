@@ -5,14 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Auto-Downloader</title>
 <style>
-  :root { --bg:#fafafa; --fg:#1d1d1f; --mut:#6b6b70; --bad:#c62828; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#16171a; --fg:#e8e8ea; --mut:#9a9aa2; --bad:#ff7b72; } }
+  :root { --bg:#fafafa; --fg:#1d1d1f; --mut:#6b6b70; --bad:#c62828; --acc:#2557d6; --line:#dcdce0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16171a; --fg:#e8e8ea; --mut:#9a9aa2; --bad:#ff7b72; --acc:#7aa2ff; --line:#34353b; } }
   body { margin:0; height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, "Segoe UI", sans-serif; }
-  main { text-align:center; max-width:560px; padding:24px; }
-  h1 { font-size:20px; margin:0 0 8px; } p { color:var(--mut); margin:0; }
+  main { text-align:center; width:min(520px, 90vw); padding:24px; }
+  h1 { font-size:20px; margin:0 0 8px; } p { color:var(--mut); margin:0 0 6px; }
   #spin { width:28px; height:28px; margin:0 auto 16px; border:3px solid var(--mut); border-top-color:transparent; border-radius:50%; animation:r 1s linear infinite; }
   @keyframes r { to { transform:rotate(360deg); } }
-  .err h1 { color:var(--bad); } .err #spin { display:none; } pre { text-align:left; white-space:pre-wrap; color:var(--mut); font-size:12px; }
+  #bar { height:8px; border-radius:4px; background:var(--line); overflow:hidden; margin:14px 0 8px; display:none; }
+  #fill { height:100%; width:0; background:var(--acc); transition:width .15s; }
+  button { margin-top:14px; padding:7px 16px; border:1px solid var(--acc); border-radius:6px; background:var(--acc); color:#fff; font:inherit; cursor:pointer; display:none; }
+  .err h1 { color:var(--bad); } .err #spin { display:none; } .err button { display:inline-block; }
+  #first { display:none; font-size:13px; }
 </style>
 </head>
 <body>
@@ -20,14 +24,35 @@
   <div id="spin"></div>
   <h1 id="t">Starting Auto-Downloader&hellip;</h1>
   <p id="s">Starting the local engine.</p>
+  <div id="bar"><div id="fill"></div></div>
+  <p id="first">First launch: downloading the pieces the app needs. Interrupted downloads resume.</p>
+  <button id="retry">Try again</button>
 </main>
 <script>
-  // Called by the desktop shell (Rust) if the engine cannot start.
-  window.showError = function (message) {
-    document.getElementById('m').className = 'err';
-    document.getElementById('t').textContent = 'Could not start the engine';
-    document.getElementById('s').textContent = message;
+  const $ = id => document.getElementById(id);
+  const mb = n => (n / 1048576).toFixed(n > 1e9 ? 0 : 1) + ' MB';
+  window.reset = function () {
+    $('m').className = ''; $('t').textContent = 'Starting Auto-Downloader…'; $('s').textContent = 'Starting the local engine.';
+    $('bar').style.display = 'none'; $('first').style.display = 'none';
   };
+  window.setup = function (p) {
+    $('m').className = '';
+    $('t').textContent = 'Setting up (' + p.step + ' of ' + p.steps + ')';
+    $('first').style.display = 'block';
+    let text = p.label;
+    if (p.total > 0) {
+      $('bar').style.display = 'block';
+      $('fill').style.width = Math.min(100, p.done * 100 / p.total) + '%';
+      text += p.done > 4096 && p.total > 100000 ? '  —  ' + mb(p.done) + ' of ' + mb(p.total) : '';
+    } else { $('bar').style.display = 'none'; }
+    $('s').textContent = text;
+  };
+  window.starting = function () { $('t').textContent = 'Starting Auto-Downloader…'; $('s').textContent = 'Starting the local engine.'; $('bar').style.display = 'none'; $('first').style.display = 'none'; };
+  window.showError = function (message) {
+    $('m').className = 'err'; $('bar').style.display = 'none';
+    $('t').textContent = 'Could not finish setup'; $('s').textContent = message;
+  };
+  $('retry').onclick = () => { try { window.__TAURI__.core.invoke('retry'); } catch (e) { $('s').textContent = 'Close and reopen the app to try again.'; } };
 </script>
 </body>
 </html>
