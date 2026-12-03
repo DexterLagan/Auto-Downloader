@@ -1,0 +1,59 @@
+"""User settings, kept in data\\settings.json. Read fresh each time so most changes apply to the next job."""
+import json
+import os
+from pathlib import Path
+
+HOME = Path(os.environ.get("AUTODL_HOME", Path(__file__).resolve().parent.parent))
+PATH = HOME / "data" / "settings.json"
+
+DEFAULTS = {
+    "downloads_root": "",      # empty = default (D:\Auto-Downloads if there is a D: drive, else Downloads\Auto-Downloads)
+    "max_download_gb": 40.0,   # a file bigger than this is cancelled
+    "stall_minutes": 3.0,      # a download that receives no data for this long is cancelled
+}
+
+
+def load() -> dict:
+    out = dict(DEFAULTS)
+    try:
+        data = json.loads(PATH.read_text(encoding="utf-8"))
+        for k in DEFAULTS:
+            if k in data and isinstance(data[k], type(DEFAULTS[k])) or (k in data and isinstance(DEFAULTS[k], float) and isinstance(data[k], int)):
+                out[k] = data[k]
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def validate(new: dict) -> dict:
+    """Return a clean settings dict or raise ValueError with a message for the user."""
+    cur = load()
+    root = str(new.get("downloads_root", cur["downloads_root"]) or "").strip()
+    if root:
+        p = Path(root)
+        if not p.is_absolute() or root.startswith("\\\\"):
+            raise ValueError("The downloads folder must be a full local path such as D:\\Auto-Downloads.")
+        try:
+            p.mkdir(parents=True, exist_ok=True)
+            probe = p / ".write-test"
+            probe.write_text("x")
+            probe.unlink()
+        except OSError as e:
+            raise ValueError(f"Cannot write to that folder: {e}")
+    try:
+        gb = float(new.get("max_download_gb", cur["max_download_gb"]))
+        minutes = float(new.get("stall_minutes", cur["stall_minutes"]))
+    except (TypeError, ValueError):
+        raise ValueError("Limits must be numbers.")
+    if not 0.1 <= gb <= 2000:
+        raise ValueError("Largest download must be between 0.1 and 2000 GB.")
+    if not 0.5 <= minutes <= 120:
+        raise ValueError("Stall timeout must be between 0.5 and 120 minutes.")
+    return {"downloads_root": root, "max_download_gb": gb, "stall_minutes": minutes}
+
+
+def save(new: dict) -> dict:
+    clean = validate(new)
+    PATH.parent.mkdir(parents=True, exist_ok=True)
+    PATH.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    return clean

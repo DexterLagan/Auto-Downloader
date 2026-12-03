@@ -283,3 +283,17 @@ include the finish-page run checkbox), the GitHub Actions workflow (not yet run)
 Installers are unsigned, so Windows SmartScreen will warn on first run.
 
 
+
+### Download watchdog and settings
+
+`Session.download` now runs a watchdog thread beside every download. Chromium writes into a private per-job temp folder, and the
+watchdog measures it every 2 s. It cancels the download (job goes to the review queue with the reason) when: no data arrives for
+the stall time (default 3 min), the file passes the size limit (default 40 GB, or the job's `max_mb` plus 5 %), the transfer
+exceeds 6 h, or the quarantine drive would drop below 2 GB free. Cancelling kills only Chromium (Playwright's API is single-thread,
+so the watchdog never calls it); partial files are deleted. A file that finishes between two checks is size-checked afterwards.
+`python -m app.test_watchdog` tests all of this against a local server (small file, stall, huge file, oversize): all pass.
+Not possible with this approach: resuming a cancelled download (Playwright cannot resume); a retry starts over.
+
+The page has a Settings section (`data\settings.json`): downloads folder, largest file, stall minutes. Limits apply to the next
+download; a changed folder applies after restarting the app (it is read once at start-up). The old default of always `D:\Auto-Downloads`
+is now: `D:\Auto-Downloads` if a D: drive exists, otherwise `Downloads\Auto-Downloads`.

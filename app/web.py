@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
+from . import settings
 from . import worker as W
 from .store import Store
 
@@ -48,6 +49,12 @@ class ProfileIn(BaseModel):
     domains: list[str]
 
 
+class SettingsIn(BaseModel):
+    downloads_root: str | None = None
+    max_download_gb: float | None = None
+    stall_minutes: float | None = None
+
+
 class JobsIn(BaseModel):
     profile_id: int
     text: str
@@ -78,6 +85,20 @@ def state():
     return {"profiles": store.profiles(), "jobs": jobs, "counts": store.counts(),
             "worker": {"paused": worker.paused.is_set(), "current": worker.current, "last_error": worker.last_error,
                        "model": W.MODEL_FILE, "model_running": worker.llm is not None}}
+
+
+@app.get("/api/settings")
+def get_settings():
+    from . import config
+    return {**settings.load(), "active_downloads_root": str(config.DOWNLOADS_ROOT)}
+
+
+@app.post("/api/settings")
+def set_settings(s: SettingsIn):
+    from . import config
+    saved = _wrap(settings.save, s.model_dump(exclude_none=True))
+    return {**saved, "active_downloads_root": str(config.DOWNLOADS_ROOT),
+            "restart_needed": bool(saved["downloads_root"]) and Path(saved["downloads_root"]) != config.DOWNLOADS_ROOT}
 
 
 @app.get("/api/jobs/{jid}")

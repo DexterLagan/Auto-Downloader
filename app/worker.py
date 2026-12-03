@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 from . import config
 from .chooser import find_file
-from .fetcher import Session, finish
+from .fetcher import DownloadAborted, Session, finish
 from .llm import LlamaServer
 from .store import Store
 
@@ -76,7 +76,11 @@ class Worker(threading.Thread):
                 st.update(jid, status="needs_review", reason=f"model found no matching link: {why}", detail=detail)
                 return
             st.update(jid, status="downloading", chosen_url=out.link.href, detail=detail)
-            quarantined = sess.download(out.link)
+            try:
+                quarantined = sess.download(out.link, max_bytes=job["max_mb"] * 1.05e6 if job["max_mb"] else None)
+            except DownloadAborted as e:
+                st.update(jid, status="needs_review", reason=str(e)[:300], detail=detail)
+                return
             st.update(jid, status="verifying")
             siblings = sess.links() if sess.page.url else []
             rec = finish(sess, title=job["title"], link=out.link, quarantined=quarantined, siblings=siblings,

@@ -40,18 +40,6 @@ fn app_home() -> PathBuf {
     base.join("Auto-Downloader")
 }
 
-/// Default downloads folder: D:\Auto-Downloads if there is a D: drive, else Downloads\Auto-Downloads.
-fn downloads_root() -> PathBuf {
-    if let Some(r) = std::env::var_os("AUTODL_ROOT") {
-        return PathBuf::from(r);
-    }
-    if Path::new("D:\\").exists() {
-        return PathBuf::from("D:\\Auto-Downloads");
-    }
-    let profile = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    profile.join("Downloads").join("Auto-Downloads")
-}
-
 /// Returns (python.exe, working dir that contains the `app` package).
 fn find_engine(handle: &AppHandle, home: &Path) -> Result<(PathBuf, PathBuf), String> {
     if let Ok(res) = handle.path().resource_dir() {
@@ -134,7 +122,6 @@ fn start_backend(handle: &AppHandle, home: &Path, py: &Path, cwd: &Path) -> Resu
         .args(["-m", "app.web"])
         .current_dir(cwd)
         .env("AUTODL_HOME", &home)
-        .env("AUTODL_ROOT", downloads_root())
         .env("AUTODL_PORT", port.to_string())
         .env("AUTODL_TOKEN", &token)
         .env("PYTHONUNBUFFERED", "1")

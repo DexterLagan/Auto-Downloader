@@ -56,6 +56,20 @@
   </div>
 
   <section>
+    <details id="settings">
+      <summary><b>Settings</b></summary>
+      <label for="sroot">Downloads folder (full path; leave empty for the default)</label>
+      <input id="sroot" placeholder="D:\Auto-Downloads">
+      <div class="small mut" id="sactive"></div>
+      <div class="grid">
+        <div><label for="sgb">Largest file allowed (GB)</label><input id="sgb" type="number" min="0.1" step="0.5"></div>
+        <div><label for="sstall">Cancel a download after this many minutes without data</label><input id="sstall" type="number" min="0.5" step="0.5"></div>
+      </div>
+      <p><button class="primary" id="saveSettings">Save settings</button> <span class="small mut">Limits apply to the next download; a new folder applies after restarting the app.</span></p>
+    </details>
+  </section>
+
+  <section>
     <h2>Review queue <span class="mut small" id="reviewCount"></span></h2>
     <div class="scroll"><table><thead><tr><th>Title</th><th>Why it needs review</th><th>File / link</th><th></th></tr></thead><tbody id="review"></tbody></table></div>
   </section>
@@ -130,7 +144,21 @@ $('addJobs').onclick = () => act(async () => {
   const r = await api('POST', '/api/jobs', { profile_id: +$('jprofile').value, text: $('jtext').value });
   $('jtext').value = ''; say(`Queued ${r.added} job(s).`);
 });
-load(); setInterval(load, 3000);
+async function loadSettings() {
+  try {
+    const s = await api('GET', '/api/settings');
+    $('sroot').value = s.downloads_root; $('sgb').value = s.max_download_gb; $('sstall').value = s.stall_minutes;
+    $('sactive').textContent = 'Currently saving to: ' + s.active_downloads_root;
+  } catch (e) { say('Cannot read settings: ' + e.message, true); }
+}
+$('saveSettings').onclick = async () => {
+  try {
+    const r = await api('POST', '/api/settings', { downloads_root: $('sroot').value, max_download_gb: +$('sgb').value, stall_minutes: +$('sstall').value });
+    say(r.restart_needed ? 'Saved. Restart the app to use the new downloads folder.' : 'Settings saved.');
+    await loadSettings();
+  } catch (e) { say(e.message, true); }
+};
+loadSettings(); load(); setInterval(load, 3000);
 </script>
 </body>
 </html>

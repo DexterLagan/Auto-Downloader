@@ -2,14 +2,21 @@
 import os
 from pathlib import Path
 
+from . import settings
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Where runtime\ (llama.cpp, ClamAV, browsers), models\ and data\ live. In a dev checkout that is the repo
 # folder; the installed app sets AUTODL_HOME to %LOCALAPPDATA%\Auto-Downloader.
 HOME = Path(os.environ.get("AUTODL_HOME", REPO_ROOT))
 
-# Single setting for where downloaded files live. Override with AUTODL_ROOT (set by the desktop shell/tests).
-DOWNLOADS_ROOT = Path(os.environ.get("AUTODL_ROOT", r"D:\Auto-Downloads"))
+def _default_root() -> Path:
+    return Path("D:/Auto-Downloads") if Path("D:/").exists() else Path.home() / "Downloads" / "Auto-Downloads"
+
+
+# Where downloaded files live: AUTODL_ROOT (tests) > Settings page (data\settings.json) > default. Read once at start-up,
+# so a changed folder applies after the app is restarted.
+DOWNLOADS_ROOT = Path(os.environ.get("AUTODL_ROOT") or settings.load()["downloads_root"] or _default_root())
 QUARANTINE_DIR = DOWNLOADS_ROOT / "quarantine"
 LIBRARY_DIR = DOWNLOADS_ROOT / "library"
 REVIEW_DIR = DOWNLOADS_ROOT / "review"

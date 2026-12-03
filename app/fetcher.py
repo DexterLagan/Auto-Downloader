@@ -1,16 +1,20 @@
 """Browser session: allowlist-enforced Playwright, numbered link list, download capture, verification."""
 import json
+import os
 import re
 import shutil
+import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
+import psutil
 from playwright.sync_api import sync_playwright
 
-from . import config
+from . import config, settings
 from .allowlist import Allowlist
 from .verify import parse_checksum_text, verify_file
 
@@ -33,13 +37,100 @@ def safe_name(name: str) -> str:
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name) or "download.bin"
 
 
+class DownloadAborted(RuntimeError):
+    """The watchdog cancelled a download (stalled, too big, disk nearly full, or out of time)."""
+
+
+DISK_RESERVE = 2 * 1024 ** 3  # always leave this much free on the quarantine drive
+
+
+def _fmt(n: float) -> str:
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.1f} MB"
+
+
+def _dir_size(path: Path) -> int:
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total
+
+
+def _kill_browser():
+    """Kill Chromium (and only Chromium) under this process. Playwright then fails the pending download."""
+    browsers = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "")).resolve()
+    try:
+        for c in psutil.Process().children(recursive=True):
+            try:
+                exe = Path(c.exe()).resolve()
+                if browsers in exe.parents:
+                    c.kill()
+            except (psutil.Error, OSError):
+                pass
+    except psutil.Error:
+        pass
+
+
+class _Watchdog(threading.Thread):
+    """Watches the browser's private temp folder while a download runs; cancels it if it stalls or breaks a limit.
+
+    Playwright's sync API cannot be used from a second thread, so the watchdog never touches it: it measures files
+    on disk and, when a limit is hit, kills the browser process, which makes the blocked download call fail.
+    """
+
+    def __init__(self, watch: Path, stall_s: float, max_bytes: float, total_s: float, quarantine: Path):
+        super().__init__(daemon=True, name="download-watchdog")
+        self.watch, self.stall_s, self.max_bytes, self.total_s, self.quarantine = watch, stall_s, max_bytes, total_s, quarantine
+        self.reason = ""
+        self.size = 0
+        self._halt = threading.Event()  # not `_stop`: Thread already uses that name
+
+    def stop(self):
+        self._halt.set()
+
+    def run(self):
+        t0 = last_growth = time.time()
+        while not self._halt.wait(2):
+            size = _dir_size(self.watch)
+            now = time.time()
+            if size > self.size:
+                self.size, last_growth = size, now
+            if size > self.max_bytes:
+                self.reason = f"download is larger than the allowed {_fmt(self.max_bytes)} ({_fmt(size)} so far)"
+            elif now - last_growth > self.stall_s:
+                self.reason = f"download stalled: no data for {self.stall_s / 60:.1f} min (stopped at {_fmt(size)})"
+            elif now - t0 > self.total_s:
+                self.reason = f"download took longer than {self.total_s / 3600:.1f} h"
+            elif shutil.disk_usage(self.quarantine).free < DISK_RESERVE:
+                self.reason = "disk nearly full: download cancelled to keep 2 GB free"
+            if self.reason:
+                _kill_browser()
+                return
+
+
 class Session:
     """One browser context bound to one allowlist. Close any tab the harness did not open."""
 
     def __init__(self, domains, headless=True):
         self.allow = Allowlist(domains)
-        self._pw = sync_playwright().start()
-        self._browser = self._pw.chromium.launch(headless=headless)
+        # Private temp folder: Chromium's in-progress downloads land here, which is what the watchdog measures.
+        tmp_root = config.HOME / "data" / "tmp"
+        tmp_root.mkdir(parents=True, exist_ok=True)
+        self.tmp = Path(tempfile.mkdtemp(prefix="job-", dir=tmp_root))
+        saved = {k: os.environ.get(k) for k in ("TEMP", "TMP")}
+        os.environ["TEMP"] = os.environ["TMP"] = str(self.tmp)
+        try:
+            self._pw = sync_playwright().start()
+            self._browser = self._pw.chromium.launch(headless=headless)
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
         self.ctx = self._browser.new_context(accept_downloads=True)
         self.ctx.route("**/*", self.allow.route_handler)
         self.page = self.ctx.new_page()
@@ -52,9 +143,12 @@ class Session:
             page.close()
 
     def close(self):
-        self.ctx.close()
-        self._browser.close()
-        self._pw.stop()
+        for fn in (self.ctx.close, self._browser.close, self._pw.stop):
+            try:
+                fn()
+            except Exception:  # the browser may already be gone (watchdog kill)
+                pass
+        shutil.rmtree(self.tmp, ignore_errors=True)
 
     # --- reading pages -------------------------------------------------
     def open(self, url: str):
@@ -104,11 +198,19 @@ class Session:
         return None
 
     # --- downloading ---------------------------------------------------
-    def download(self, link: Link) -> Path:
-        """Click-free download: navigate the page to the link and capture the download event."""
+    def download(self, link: Link, max_bytes: float | None = None) -> Path:
+        """Click-free download: navigate the page to the link and capture the download event.
+
+        A watchdog cancels it (DownloadAborted) if it stalls, passes `max_bytes` / the configured size limit,
+        runs too long, or would fill the disk.
+        """
         ok, reason = self.allow.check(link.href)
         if not ok:
             raise PermissionError(f"{link.href} refused: {reason}")
+        if shutil.disk_usage(config.QUARANTINE_DIR).free < DISK_RESERVE:
+            raise DownloadAborted("not enough free disk space to start a download (2 GB must stay free)")
+        st = settings.load()
+        cap = min(st["max_download_gb"] * 1e9, max_bytes) if max_bytes else st["max_download_gb"] * 1e9
         with self.page.expect_download(timeout=60_000) as dl_info:
             try:
                 self.page.goto(link.href, timeout=60_000)
@@ -117,9 +219,28 @@ class Session:
                     raise
         dl = dl_info.value
         dest = config.QUARANTINE_DIR / f"{int(time.time())}_{safe_name(dl.suggested_filename or link.filename)}"
-        dl.save_as(dest)  # temp download is deleted when the context closes, so save it out first
-        if dl.failure():
-            raise RuntimeError(f"download failed: {dl.failure()}")
+        wd = _Watchdog(self.tmp, st["stall_minutes"] * 60, cap, config.DOWNLOAD_TIMEOUT_S, config.QUARANTINE_DIR)
+        wd.start()
+        try:
+            dl.save_as(dest)  # temp download is deleted when the context closes, so save it out first
+            failure = dl.failure()
+        except Exception as e:
+            dest.unlink(missing_ok=True)
+            if wd.reason:
+                raise DownloadAborted(wd.reason) from e
+            raise
+        finally:
+            wd.stop()
+        if wd.reason:  # limit hit just as the transfer ended
+            dest.unlink(missing_ok=True)
+            raise DownloadAborted(wd.reason)
+        if failure:
+            dest.unlink(missing_ok=True)
+            raise RuntimeError(f"download failed: {failure}")
+        if dest.stat().st_size > cap:  # finished between two watchdog checks
+            size = dest.stat().st_size
+            dest.unlink(missing_ok=True)
+            raise DownloadAborted(f"file is larger than the allowed {_fmt(cap)} ({_fmt(size)})")
         return dest
 
 
