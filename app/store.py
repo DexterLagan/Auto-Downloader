@@ -7,9 +7,9 @@ import threading
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
-from .config import REPO_ROOT
+from .config import HOME
 
-DB_PATH = REPO_ROOT / "data" / "autodl.db"
+DB_PATH = HOME / "data" / "autodl.db"
 STATUSES = ("queued", "searching", "downloading", "verifying", "verified", "needs_review", "discarded")
 
 SCHEMA = """

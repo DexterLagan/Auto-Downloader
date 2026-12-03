@@ -6,7 +6,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import ALLOWED_EXTENSIONS, REPO_ROOT
+from .config import ALLOWED_EXTENSIONS, HOME
 
 CHUNK = 1024 * 1024
 
@@ -108,8 +108,8 @@ def title_score(title: str, *candidates: str) -> float:
     return best
 
 
-CLAMSCAN = REPO_ROOT / "runtime" / "clamav" / "clamscan.exe"
-CLAMDB = REPO_ROOT / "runtime" / "clamav" / "db"
+CLAMSCAN = HOME / "runtime" / "clamav" / "clamscan.exe"
+CLAMDB = HOME / "runtime" / "clamav" / "db"
 
 
 def parse_clamscan(returncode: int, output: str) -> Check:

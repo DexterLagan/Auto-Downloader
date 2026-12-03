@@ -236,3 +236,16 @@ Earlier expectation: the 9B model fits (about 12-13 GB total in use). Rough esti
 - **Windows vs. spec wording:** the spec mentions a virtual display and an OS package manager; on Windows use the ClamAV Windows build and test the ad-blocker approach separately.
 
 
+
+## Desktop shell (Tauri v2)
+
+`src-tauri/` is a small Rust/Tauri shell that starts the Python engine (`python -m app.web`) on a random localhost
+port with a per-launch secret, then shows its page in a native window. Engine and everything it launches (llama-server,
+Chromium, ClamAV) sit in a Windows job object, so they exit with the window. Only one instance can run.
+
+Developer run (needs Rust + MSVC build tools; `cargo install tauri-cli --version "^2"` for bundling):
+
+    $env:AUTODL_HOME = (Get-Location)      # where runtime\, models\ and data\ live (installed: %LOCALAPPDATA%\Auto-Downloader)
+    cd src-tauri; cargo run
+
+Next: first-run downloader (model, ClamAV, Chromium), NSIS current-user installer with "launch" checkbox, release workflow.

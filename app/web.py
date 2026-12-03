@@ -1,8 +1,10 @@
 """Web front end: one FastAPI service, one HTML page. Bound to localhost only."""
+import hmac
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 from . import worker as W
@@ -13,6 +15,7 @@ worker = W.Worker(store)
 app = FastAPI(title="Auto-Downloader")
 HERE = Path(__file__).parent
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+TOKEN = os.environ.get("AUTODL_TOKEN", "")  # set by the desktop shell; empty when run by hand with run.ps1
 
 
 @app.middleware("http")
@@ -23,6 +26,14 @@ async def guard(request: Request, call_next):
         return JSONResponse({"error": "bad host"}, status_code=403)
     if request.method != "GET" and request.headers.get("x-autodl") != "1":
         return JSONResponse({"error": "missing X-AutoDL header"}, status_code=403)
+    if TOKEN and request.url.path != "/health":
+        # Desktop shell: a per-launch secret. The shell opens /?token=..., we trade it for a strict cookie.
+        if request.method == "GET" and hmac.compare_digest(request.query_params.get("token", ""), TOKEN):
+            resp = RedirectResponse(request.url.path, status_code=303)
+            resp.set_cookie("autodl", TOKEN, httponly=True, samesite="strict")
+            return resp
+        if not hmac.compare_digest(request.cookies.get("autodl", ""), TOKEN):
+            return JSONResponse({"error": "not authorised"}, status_code=403)
     return await call_next(request)
 
 
@@ -47,6 +58,11 @@ def _wrap(fn, *a):
         return fn(*a)
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
 
 
 @app.get("/")
@@ -117,4 +133,4 @@ def worker_ctl(what: str):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8800, log_level="warning")
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("AUTODL_PORT", "8800")), log_level="warning")

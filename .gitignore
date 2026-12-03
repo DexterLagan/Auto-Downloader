@@ -12,3 +12,6 @@ __pycache__/
 # Downloads never belong in the repo
 D:/
 Auto-Downloads/
+
+src-tauri/target/
+src-tauri/gen/

@@ -5,10 +5,10 @@ import time
 import urllib.request
 from pathlib import Path
 
-from .config import REPO_ROOT
+from .config import HOME
 
-SERVER_EXE = REPO_ROOT / "runtime" / "llama.cpp" / "llama-server.exe"
-MODELS_DIR = REPO_ROOT / "models"
+SERVER_EXE = HOME / "runtime" / "llama.cpp" / "llama-server.exe"
+MODELS_DIR = HOME / "models"
 
 
 class LlamaServer:
@@ -19,7 +19,7 @@ class LlamaServer:
         self.proc = None
 
     def start(self, timeout=300):
-        log = open(REPO_ROOT / "data" / "llama-server.log", "wb") if (REPO_ROOT / "data").exists() else subprocess.DEVNULL
+        log = open(HOME / "data" / "llama-server.log", "wb") if (HOME / "data").exists() else subprocess.DEVNULL
         self.proc = subprocess.Popen(self.cmd, stdout=log, stderr=subprocess.STDOUT)
         t0 = time.time()
         while time.time() - t0 < timeout:
