@@ -79,6 +79,10 @@ def check_signature(path: Path, ext: str) -> Check:
         ok = head[:3] == b"BZh"
     elif ext == ".zip":
         ok = head[:2] == b"PK"
+    elif ext == ".exe":
+        ok = head[:2] == b"MZ"
+    elif ext == ".msi":
+        ok = head[:8] == bytes.fromhex("d0cf11e0a1b11ae1")
     else:
         return Check("signature", "skipped", f"no signature rule for {ext}")
     return Check("signature", "pass" if ok else "fail", "magic bytes match" if ok else "magic bytes do not match extension")

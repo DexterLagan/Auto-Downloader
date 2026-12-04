@@ -163,12 +163,22 @@ class Session:
                 resp = self.page.goto(url, wait_until="load", timeout=60_000)
                 if resp is None or resp.status < 400 or resp.status in (401, 403, 404, 410):
                     self.page.wait_for_selector("a[href]", state="attached", timeout=10_000)
+                    self._wait_fragments()
                     return
                 last = f"HTTP {resp.status}"
             except Exception as e:
                 last = str(e).split("\n")[0]
             self.page.wait_for_timeout(min(2000 * 2 ** attempt, 30_000))
         raise RuntimeError(f"could not load {url}: {last}")
+
+    def _wait_fragments(self, limit_ms=10_000):
+        """Some pages (GitHub release assets) fill in their file list after load via <include-fragment>.
+        Wait until those have been replaced, so the link list is complete. Needs the site's script host allowed."""
+        try:
+            self.page.wait_for_function(
+                "() => !document.querySelector('include-fragment[src*=\"expanded_assets\"]')", timeout=limit_ms)
+        except Exception:
+            pass  # not a lazy page, or its scripts are blocked: use what is there
 
     def links(self) -> list[Link]:
         """Numbered, de-duplicated, allowlist-filtered link list. This is all the model ever sees."""
