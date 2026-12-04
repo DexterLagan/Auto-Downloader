@@ -156,6 +156,9 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
         pick = shown[n - 1]
         rec["picked"] = pick.href
         out.steps.append(rec)
+        if d["action"] == "download" and step < max_steps - 1 and not pick.filename.lower().endswith(tuple(config.ALLOWED_EXTENSIONS)):
+            d["action"] = "open"  # no file extension: probably a game/product page; look for the real file link on it
+            rec["note"] = "download pick has no file extension: opening it as a page first"
         if d["action"] == "download":
             out.result, out.link = "download", pick
             break

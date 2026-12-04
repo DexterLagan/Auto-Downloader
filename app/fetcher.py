@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urljoin, urlparse
 
 import psutil
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 from . import config, settings
@@ -54,11 +55,20 @@ def safe_name(name: str) -> str:
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name) or "download.bin"
 
 
+class NotAFile(RuntimeError):
+    """The link opened a web page and no download started (button, countdown, form or bot check in the way)."""
+
+    def __init__(self, url: str, title: str):
+        super().__init__(f"opened a web page, not a file: {url} ({title[:50]!r}). Downloads there probably need a "
+                         f"button, countdown or bot check, which this tool does not click through; open it yourself.")
+
+
 class DownloadAborted(RuntimeError):
     """The watchdog cancelled a download (stalled, too big, disk nearly full, or out of time)."""
 
 
-DISK_RESERVE = 2 * 1024 ** 3  # always leave this much free on the quarantine drive
+BROWSER_EXES = {"chrome.exe", "chromium.exe", "headless_shell.exe", "chrome-headless-shell.exe"}
+DISK_RESERVE =2 * 1024 ** 3  # always leave this much free on the quarantine drive
 
 
 def _fmt(n: float) -> str:
@@ -83,7 +93,8 @@ def _kill_browser():
         for c in psutil.Process().children(recursive=True):
             try:
                 exe = Path(c.exe()).resolve()
-                if browsers in exe.parents:
+                # by folder, or by name when the folder differs (redirected/virtualised paths); never llama-server
+                if browsers in exe.parents or exe.name.lower() in BROWSER_EXES:
                     c.kill()
             except (psutil.Error, OSError):
                 pass
@@ -289,13 +300,17 @@ class Session:
             raise DownloadAborted("not enough free disk space to start a download (2 GB must stay free)")
         st = settings.load()
         cap = min(st["max_download_gb"] * 1e9, max_bytes) if max_bytes else st["max_download_gb"] * 1e9
-        with self.page.expect_download(timeout=60_000) as dl_info:
-            try:
-                self.page.goto(link.href, timeout=60_000)
-            except Exception as e:  # goto raises 'Download is starting' for file URLs; that is expected
-                if "Download is starting" not in str(e):
-                    raise
-        dl = dl_info.value
+        try:
+            with self.page.expect_download(timeout=20_000) as dl_info:
+                try:
+                    self.page.goto(link.href, timeout=60_000)
+                except Exception as e:  # goto raises 'Download is starting' for file URLs; that is expected
+                    if "Download is starting" not in str(e):
+                        raise
+            dl = dl_info.value
+        except PlaywrightTimeout:
+            # the page loaded but nothing downloaded: report it as a page, not as a crash
+            raise NotAFile(self.page.url, self.page.title() if self.page.url != "about:blank" else "") from None
         dest = config.QUARANTINE_DIR / f"{int(time.time())}_{safe_name(dl.suggested_filename or link.filename)}"
         wd = _Watchdog(self.tmp, st["stall_minutes"] * 60, cap, config.DOWNLOAD_TIMEOUT_S, config.QUARANTINE_DIR)
         wd.start()

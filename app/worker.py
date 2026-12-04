@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 from . import config
 from .chooser import Outcome, find_file
-from .fetcher import DownloadAborted, Session, finish
+from .fetcher import DownloadAborted, NotAFile, Session, finish
 from .llm import LlamaServer
 from .store import Store
 
@@ -93,7 +93,7 @@ class Worker(threading.Thread):
             st.update(jid, status="downloading", chosen_url=out.link.href, detail=detail)
             try:
                 quarantined = sess.download(out.link, max_bytes=job["max_mb"] * 1.05e6 if job["max_mb"] else None)
-            except DownloadAborted as e:
+            except (DownloadAborted, NotAFile) as e:
                 st.update(jid, status="needs_review", reason=str(e)[:300], detail=detail)
                 return
             st.update(jid, status="verifying")
