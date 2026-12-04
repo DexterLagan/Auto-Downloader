@@ -105,6 +105,7 @@ function render() {
   const s = state, c = s.counts, w = s.worker;
   const bar = $('bar'); bar.replaceChildren(
     el('span', {}, w.current ? `Working on job #${w.current}` : (w.paused ? 'Paused' : 'Idle')),
+    el('span', { class: 'mut small' }, `Build ${s.build}`),
     el('span', {}, `Model: ${w.model}${w.model_running ? ' (loaded)' : ' (loads on first job)'}`),
     ...['queued','searching','downloading','verifying','verified','needs_review','discarded'].filter(k => c[k]).map(k => el('span', {}, pill(k), ' ' + c[k])),
     el('button', { onclick: () => act(() => api('POST', '/api/worker/' + (w.paused ? 'resume' : 'pause'))) }, w.paused ? 'Resume' : 'Pause'),

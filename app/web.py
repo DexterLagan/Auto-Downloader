@@ -1,6 +1,7 @@
 """Web front end: one FastAPI service, one HTML page. Bound to localhost only."""
 import hmac
 import os
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -16,6 +17,7 @@ worker = W.Worker(store)
 app = FastAPI(title="Auto-Downloader")
 HERE = Path(__file__).parent
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+BUILD = time.strftime("%Y-%m-%d %H:%M", time.localtime(max(p.stat().st_mtime for p in HERE.glob("*.py"))))  # newest code file
 TOKEN = os.environ.get("AUTODL_TOKEN", "")  # set by the desktop shell; empty when run by hand with run.ps1
 
 
@@ -82,7 +84,7 @@ def state():
     jobs = store.jobs()
     for j in jobs:  # keep the list light; details come from /api/jobs/{id}
         j["detail"] = {"model_seconds": j["detail"].get("model_seconds")}
-    return {"profiles": store.profiles(), "jobs": jobs, "counts": store.counts(),
+    return {"build": BUILD, "profiles": store.profiles(), "jobs": jobs, "counts": store.counts(),
             "worker": {"paused": worker.paused.is_set(), "current": worker.current, "last_error": worker.last_error,
                        "model": W.MODEL_FILE, "model_running": worker.llm is not None}}
 
