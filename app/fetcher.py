@@ -1,4 +1,5 @@
 """Browser session: allowlist-enforced Playwright, numbered link list, download capture, verification."""
+import base64
 import json
 import os
 import re
@@ -9,7 +10,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote, urljoin, urlparse
+from urllib.parse import parse_qs, quote, urljoin, urlparse
 
 import psutil
 from playwright.sync_api import sync_playwright
@@ -224,6 +225,29 @@ class Session:
                 continue
         return False
 
+    def web_results(self, query: str, limit=15) -> list[Link]:
+        """Bing results for `query` as links to the real target pages (Bing wraps them in redirect links)."""
+        self.open("https://www.bing.com/search?q=" + quote(query))
+        rows = self.page.evaluate("""() => [...document.querySelectorAll('li.b_algo')].map(li => {
+            const a = li.querySelector('h2 a');
+            return a ? [a.href, (li.querySelector('h2').textContent || '').trim()] : null; }).filter(Boolean)""")
+        out, seen = [], set()
+        for href, title in rows:
+            u = parse_qs(urlparse(href).query).get("u", [""])[0]
+            if u.startswith("a1"):  # Bing's redirect carries the target as 'a1' + base64url
+                try:
+                    u = base64.urlsafe_b64decode(u[2:] + "=" * (-len(u[2:]) % 4)).decode("utf8")
+                except Exception:
+                    continue
+            else:
+                u = href
+            u = u.split("#")[0]
+            if u in seen or not self.allow.check(u)[0] or (urlparse(u).hostname or "").endswith("bing.com"):
+                continue
+            seen.add(u)
+            out.append(Link(len(out) + 1, f"{title[:70]}  ({urlparse(u).hostname})", u))
+        return out[:limit]
+
     def links(self) -> list[Link]:
         """Numbered, de-duplicated, allowlist-filtered link list. This is all the model ever sees."""
         seen, out = set(), []
@@ -314,19 +338,23 @@ def find_checksum(session: Session, link: Link, quarantined: Path, siblings: lis
 
 
 def finish(session: Session, *, title: str, link: Link, quarantined: Path, siblings: list[Link],
-           min_mb=None, max_mb=None, override_sha256=None) -> dict:
+           min_mb=None, max_mb=None, override_sha256=None, force_review=False) -> dict:
     """Verify a quarantined file; move it to library (with JSON record) or review queue."""
     sha, sha_src = (override_sha256, "job override") if override_sha256 else find_checksum(session, link, quarantined, siblings)
     verdict = verify_file(quarantined, title=title, link_text=link.text, min_mb=min_mb, max_mb=max_mb,
                           expected_sha256=sha)
     hashed = any(c.name == "sha256" and c.status == "pass" for c in verdict.checks)
-    ok = verdict.verified and hashed  # policy: unhashed files go to review until a human accepts them
+    # policy: unhashed files go to review until a human accepts them; so does anything from an unrestricted
+    # web search (a site can publish a matching checksum for its own bad file)
+    ok = verdict.verified and hashed and not force_review
     dest_dir = config.LIBRARY_DIR if ok else config.REVIEW_DIR
     final = dest_dir / re.sub(r"^\d+_", "", quarantined.name)
     shutil.move(str(quarantined), final)
     reasons = [f"{c.name}: {c.detail}" for c in verdict.failures]
     if verdict.verified and not hashed:
         reasons.append("no published checksum to verify against")
+    if force_review and verdict.verified:
+        reasons.append("found by unrestricted web search: check the source before accepting")
     record = {
         "title": title, "outcome": "verified" if ok else "needs_review", "file": str(final),
         "reason": "; ".join(reasons),

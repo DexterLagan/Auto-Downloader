@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from .config import HOME
 
 DB_PATH = HOME / "data" / "autodl.db"
+ANY_SITE = "Any site (web search)"
 STATUSES = ("queued", "searching", "downloading", "verifying", "verified", "needs_review", "discarded")
 
 SCHEMA = """
@@ -44,6 +45,9 @@ class Store:
         self.db.row_factory = sqlite3.Row
         with self.lock:
             self.db.executescript(SCHEMA)
+            # built-in profile with no domain limit: jobs start from a web search (see allowlist "*")
+            self.db.execute("INSERT OR IGNORE INTO profiles(name,domains,created) VALUES(?,?,?)",
+                            (ANY_SITE, '["*"]', now()))
             # a crash can leave jobs mid-flight; put them back in the queue on startup
             self.db.execute("UPDATE jobs SET status='queued', reason='restarted' "
                             "WHERE status IN ('searching','downloading','verifying')")
@@ -66,13 +70,18 @@ class Store:
         return cur.lastrowid
 
     def profiles(self):
-        return [{**dict(r), "domains": json.loads(r["domains"])} for r in self._q("SELECT * FROM profiles ORDER BY name")]
+        # the built-in "any site" profile first, so it is the default choice
+        return [{**dict(r), "domains": json.loads(r["domains"])}
+                for r in self._q("SELECT * FROM profiles ORDER BY domains != '[\"*\"]', name")]
 
     def profile(self, pid: int):
         r = self._q("SELECT * FROM profiles WHERE id=?", (pid,)).fetchone()
         return {**dict(r), "domains": json.loads(r["domains"])} if r else None
 
     def delete_profile(self, pid: int):
+        p = self.profile(pid)
+        if p and p["domains"] == ["*"]:
+            raise ValueError("the built-in 'any site' profile cannot be deleted")
         if self._q("SELECT 1 FROM jobs WHERE profile_id=? AND status IN ('queued','searching','downloading','verifying')",
                    (pid,)).fetchone():
             raise ValueError("profile has active jobs")

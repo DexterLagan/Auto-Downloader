@@ -61,7 +61,8 @@ class Worker(threading.Thread):
         st = self.store
         profile = st.profile(job["profile_id"])
         jid = job["id"]
-        start = job["hint_url"] or f"https://{profile['domains'][0]}/"
+        anysite = profile["domains"] == ["*"]
+        start = job["hint_url"] or ("https://www.bing.com/" if anysite else f"https://{profile['domains'][0]}/")
         st.update(jid, status="searching", reason="", attempts=job["attempts"] + 1)
         sess = Session(profile["domains"])
         try:
@@ -70,6 +71,8 @@ class Worker(threading.Thread):
                 return
             if job["hint_url"]:
                 out = find_file(self._ensure_llm(), sess, job["title"], start)
+            elif anysite:  # no site limit and no start page: begin from web search results
+                out = find_file(self._ensure_llm(), sess, job["title"], start, web=True)
             else:  # no start page: search each allowed site in turn with its own search box
                 notes = []
                 for dom in profile["domains"]:
@@ -96,7 +99,7 @@ class Worker(threading.Thread):
             st.update(jid, status="verifying")
             siblings = sess.links() if sess.page.url else []
             rec = finish(sess, title=job["title"], link=out.link, quarantined=quarantined, siblings=siblings,
-                         min_mb=job["min_mb"], max_mb=job["max_mb"], override_sha256=job["sha256"])
+                         min_mb=job["min_mb"], max_mb=job["max_mb"], override_sha256=job["sha256"], force_review=anysite)
             detail["record"] = rec
             st.update(jid, status="verified" if rec["outcome"] == "verified" else "needs_review",
                       reason=rec["reason"], file_path=rec["file"], detail=detail)

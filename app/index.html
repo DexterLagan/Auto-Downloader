@@ -113,8 +113,9 @@ function render() {
 
   const pl = $('profiles'); pl.replaceChildren(...(s.profiles.length ? s.profiles.map(p =>
     el('div', { class: 'row', style: 'margin-bottom:6px;align-items:center' },
-      el('b', {}, p.name), el('span', { class: 'mut' }, p.domains.join(', ')),
-      el('button', { class: 'danger small', onclick: () => confirm('Delete profile ' + p.name + '?') && act(() => api('DELETE', '/api/profiles/' + p.id)) }, 'Delete'))) : [el('span', { class: 'mut' }, 'No profiles yet. Create one first.')]));
+      el('b', {}, p.name),
+      el('span', { class: 'mut' }, p.domains[0] === '*' ? 'no domain limit: starts from a web search; results always go to review' : p.domains.join(', ')),
+      ...(p.domains[0] === '*' ? [] : [el('button', { class: 'danger small', onclick: () => confirm('Delete profile ' + p.name + '?') && act(() => api('DELETE', '/api/profiles/' + p.id)) }, 'Delete')]))) : [el('span', { class: 'mut' }, 'No profiles yet. Create one first.')]));
   const sel = $('jprofile'), keep = sel.value;
   sel.replaceChildren(...s.profiles.map(p => el('option', { value: p.id }, p.name))); if (keep) sel.value = keep;
 

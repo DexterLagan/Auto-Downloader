@@ -90,11 +90,11 @@ QUERY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["q
                 "properties": {"query": {"type": "string", "maxLength": 60}}}
 
 
-def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, search=False) -> Outcome:
+def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, search=False, web=False) -> Outcome:
     """Fresh conversation per step (no history). Returns the chosen download link without downloading it.
 
     search=True: the start page is a site's home page, so type a short query from the title into the site's own
-    search box first and work from the results page."""
+    search box first and work from the results page. web=True: no site is given, so start from web search results."""
     out, visited = Outcome("give_up"), set()
     url = start_url
     for step in range(max_steps):
@@ -102,6 +102,29 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
             out.steps.append({"url": url, "note": "revisit; stopping"})
             break
         visited.add(url)
+        notes = ""
+        if web and step == 0:
+            shown = session.web_results(f"{title} download")
+            if not shown:
+                out.steps.append({"url": "web search", "note": "web search returned no usable results"})
+                break
+            notes = ("These are web search results, not files. Use 'open' on the page most likely to offer the "
+                     "requested file, preferring the official site; use 'download' only for a direct file link.\n")
+            r = llm.chat_json(SYSTEM, build_user_prompt(title, session.page.url, shown, notes), schema_for(len(shown)))
+            d = r["json"]
+            out.seconds += r["seconds"]
+            rec = {"url": "web search", "shown": len(shown), "decision": d, "seconds": round(r["seconds"], 1)}
+            n = d["link"]
+            if d["action"] == "give_up" or not (1 <= n <= len(shown)):
+                out.steps.append(rec)
+                break
+            rec["picked"] = shown[n - 1].href
+            out.steps.append(rec)
+            if d["action"] == "download":
+                out.result, out.link = "download", shown[n - 1]
+                break
+            url = shown[n - 1].href
+            continue
         session.open(url)
         if search and step == 0:
             r = llm.chat_json(QUERY_SYSTEM, f"Request: {title}", QUERY_SCHEMA, max_tokens=40)

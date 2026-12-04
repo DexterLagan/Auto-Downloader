@@ -21,6 +21,19 @@ def host_matches(host: str, domains: set[str]) -> bool:
     return any(host == d or host.endswith("." + d) for d in domains)
 
 
+def _is_private(host: str) -> bool:
+    """True for localhost, .local-style names and private/loopback/link-local IP addresses."""
+    import ipaddress
+    h = host.lower().rstrip(".")
+    if not h or h == "localhost" or h.endswith((".localhost", ".local", ".internal", ".lan", ".home", ".corp")) or "." not in h:
+        return True
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        return False
+    return not ip.is_global
+
+
 class Allowlist:
     def __init__(self, domains):
         self.domains = {_norm(d) for d in domains if d.strip()}
@@ -36,6 +49,10 @@ class Allowlist:
         host = p.hostname or ""
         if host_matches(host, BLOCKED_HOSTS):
             return False, "ad/tracker blocklist"
+        if "*" in self.domains:  # "any site" profile: everything public except ad hosts and this computer/network
+            if _is_private(host):
+                return False, "local or private address"
+            return True, "any site"
         if not host_matches(host, self.domains):
             return False, "not in allowlist"
         return True, "allowed"
