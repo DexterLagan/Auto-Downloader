@@ -79,6 +79,12 @@ def check_signature(path: Path, ext: str) -> Check:
         ok = head[:3] == b"BZh"
     elif ext == ".zip":
         ok = head[:2] == b"PK"
+    elif ext == ".7z":
+        ok = head[:6] == b"7z\xbc\xaf\x27\x1c"
+    elif ext == ".rar":
+        ok = head[:6] == b"Rar!\x1a\x07"
+    elif ext == ".chd":
+        ok = head[:8] == b"MComprHD"
     elif ext == ".exe":
         ok = head[:2] == b"MZ"
     elif ext == ".msi":

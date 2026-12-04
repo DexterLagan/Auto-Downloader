@@ -84,8 +84,17 @@ class Outcome:
     completion_tokens: int = 0
 
 
-def find_file(llm, session: Session, title: str, start_url: str, max_steps=4) -> Outcome:
-    """Fresh conversation per step (no history). Returns the chosen download link without downloading it."""
+QUERY_SYSTEM = ("Turn a download request into a short search-box query: the product or game name and edition only. "
+                "Drop platform, console, format and filler words such as ROM, ISO, download, free, PS2. Reply with JSON only.")
+QUERY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["query"],
+                "properties": {"query": {"type": "string", "maxLength": 60}}}
+
+
+def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, search=False) -> Outcome:
+    """Fresh conversation per step (no history). Returns the chosen download link without downloading it.
+
+    search=True: the start page is a site's home page, so type a short query from the title into the site's own
+    search box first and work from the results page."""
     out, visited = Outcome("give_up"), set()
     url = start_url
     for step in range(max_steps):
@@ -94,6 +103,16 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4) ->
             break
         visited.add(url)
         session.open(url)
+        if search and step == 0:
+            r = llm.chat_json(QUERY_SYSTEM, f"Request: {title}", QUERY_SCHEMA, max_tokens=40)
+            query = r["json"]["query"].strip() or title
+            out.seconds += r["seconds"]
+            found = session.search(query)
+            out.steps.append({"url": url, "note": f"site search for {query!r}: " + ("ok" if found else "no search box"),
+                              "page_url": session.page.url})
+            if not found:
+                break
+            visited.add(session.page.url)
         all_links = session.links()
         shown = candidates(title, all_links, session.page.url)
         if not shown:

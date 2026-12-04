@@ -25,7 +25,7 @@ REVIEW_DIR = DOWNLOADS_ROOT / "review"
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(HOME / "runtime" / "browsers"))
 
 # Extensions the harness will accept. Anything else is refused (no documents or executables).
-ALLOWED_EXTENSIONS = {".iso", ".img", ".bin", ".csv", ".gz", ".xz", ".zst", ".bz2", ".zip", ".tar", ".txt", ".exe", ".msi"}
+ALLOWED_EXTENSIONS = {".iso", ".img", ".bin", ".csv", ".gz", ".xz", ".zst", ".bz2", ".zip", ".tar", ".txt", ".exe", ".msi", ".7z", ".rar", ".chd"}
 
 # Checksum/side files fetched as text, never kept as library items.
 CHECKSUM_SUFFIXES = (".sha256", ".sha256sum", ".sha512", ".md5")

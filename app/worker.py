@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import config
-from .chooser import find_file
+from .chooser import Outcome, find_file
 from .fetcher import DownloadAborted, Session, finish
 from .llm import LlamaServer
 from .store import Store
@@ -68,7 +68,19 @@ class Worker(threading.Thread):
             if not sess.allow.check(start)[0]:
                 st.update(jid, status="needs_review", reason=f"hint URL is outside the source profile: {start}")
                 return
-            out = find_file(self._ensure_llm(), sess, job["title"], start)
+            if job["hint_url"]:
+                out = find_file(self._ensure_llm(), sess, job["title"], start)
+            else:  # no start page: search each allowed site in turn with its own search box
+                notes = []
+                for dom in profile["domains"]:
+                    try:
+                        out = find_file(self._ensure_llm(), sess, job["title"], f"https://{dom}/", search=True)
+                    except Exception as e:  # one dead site must not stop the others
+                        out = Outcome("give_up", steps=[{"url": dom, "note": f"site failed: {str(e)[:120]}"}])
+                    notes += out.steps
+                    if out.result == "download":
+                        break
+                out.steps = notes
             detail = {"steps": out.steps, "model_seconds": round(out.seconds, 1)}
             if out.result != "download" or out.link is None:
                 why = out.steps[-1].get("decision", {}).get("reason") if out.steps and "decision" in out.steps[-1] \

@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import psutil
 from playwright.sync_api import sync_playwright
@@ -18,7 +18,23 @@ from . import config, settings
 from .allowlist import Allowlist
 from .verify import parse_checksum_text, verify_file
 
-LINK_JS = """() => [...document.querySelectorAll('a[href]')].map(a => ({text: (a.innerText || a.title || '').trim().slice(0, 120), href: a.href}))"""
+# Also reads links inside shadow roots (archive.org builds its pages from web components).
+LINK_JS = """() => {
+  const found = [];
+  const walk = root => {
+    root.querySelectorAll('a[href]').forEach(a => found.push(a));
+    root.querySelectorAll('*').forEach(e => { if (e.shadowRoot) walk(e.shadowRoot); });
+  };
+  walk(document);
+  return found.map(a => ({text: (a.innerText || a.title || '').trim().slice(0, 120), href: a.href}));
+}"""
+
+# Sites whose search box is hidden behind menus or scripts: open their results page directly.
+SEARCH_URLS = {"archive.org": "https://archive.org/search?query={q}",
+               "vimm.net": "https://vimm.net/vault/?p=list&q={q}"}
+
+SEARCH_BOX = ("input[type=search], input[name=q], input[name=query], input[name=search], input[name=s], "
+              "input[name=keyword], input[name=searchTerm], input[placeholder*=earch i], input[aria-label*=earch i]")
 
 
 @dataclass
@@ -179,6 +195,34 @@ class Session:
                 "() => !document.querySelector('include-fragment[src*=\"expanded_assets\"]')", timeout=limit_ms)
         except Exception:
             pass  # not a lazy page, or its scripts are blocked: use what is there
+
+    def search(self, query: str) -> bool:
+        """Search the current site: a known results-page URL if we have one, else the page's own search box."""
+        host = urlparse(self.page.url).hostname or ""
+        for suffix, template in SEARCH_URLS.items():
+            if host == suffix or host.endswith("." + suffix):
+                try:
+                    self.open(template.format(q=quote(query)))
+                    return True
+                except Exception:
+                    break
+        for box in self.page.locator(SEARCH_BOX).all():
+            try:
+                if not box.is_visible():
+                    continue
+                box.fill(query, timeout=5_000)
+                box.press("Enter", timeout=5_000)
+                self.page.wait_for_load_state("load", timeout=30_000)
+                self.page.wait_for_timeout(1500)  # results of script-driven sites arrive just after load
+                try:
+                    self.page.wait_for_selector("a[href]", state="attached", timeout=10_000)
+                except Exception:
+                    pass
+                self._wait_fragments()
+                return True
+            except Exception:
+                continue
+        return False
 
     def links(self) -> list[Link]:
         """Numbered, de-duplicated, allowlist-filtered link list. This is all the model ever sees."""
