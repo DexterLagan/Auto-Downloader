@@ -91,7 +91,9 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 function say(text, bad) { $('msg').textContent = text || ''; $('msg').className = 'small' + (bad ? ' err' : ''); }
+const STATIC_PREVIEW = !/^https?:$/.test(location.protocol) || location.hostname === 'tauri.localhost';
 async function api(method, path, body) {
+  if (STATIC_PREVIEW) throw new Error('This is a static preview of the page: there is no Auto-Downloader service behind it. Open the app to use it.');
   const r = await fetch(path, { method, headers: H, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.detail || data.error || r.statusText);
@@ -136,7 +138,10 @@ function render() {
     [el('tr', {}, el('td', { colspan: 5, class: 'mut' }, 'No jobs yet.'))]));
 }
 
-async function load() { try { state = await api('GET', '/api/state'); render(); } catch (e) { say('Cannot reach the service: ' + e.message, true); } }
+async function load() {
+  try { state = await api('GET', '/api/state'); render(); }
+  catch (e) { say(STATIC_PREVIEW ? e.message : 'Cannot reach the service: ' + e.message + ' (retrying)', true); }
+}
 
 $('addProfile').onclick = () => act(async () => {
   await api('POST', '/api/profiles', { name: $('pname').value, domains: $('pdomains').value.split(/\r?\n/).filter(x => x.trim()) });
@@ -151,7 +156,7 @@ async function loadSettings() {
     const s = await api('GET', '/api/settings');
     $('sroot').value = s.downloads_root; $('sgb').value = s.max_download_gb; $('sstall').value = s.stall_minutes;
     $('sactive').textContent = 'Currently saving to: ' + s.active_downloads_root;
-  } catch (e) { say('Cannot read settings: ' + e.message, true); }
+  } catch (e) { if (!STATIC_PREVIEW) say('Cannot read settings: ' + e.message, true); }
 }
 $('saveSettings').onclick = async () => {
   try {
@@ -160,7 +165,7 @@ $('saveSettings').onclick = async () => {
     await loadSettings();
   } catch (e) { say(e.message, true); }
 };
-loadSettings(); load(); setInterval(load, 3000);
+loadSettings(); load(); if (!STATIC_PREVIEW) setInterval(load, 3000);
 </script>
 </body>
 </html>
