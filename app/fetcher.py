@@ -67,6 +67,14 @@ class DownloadAborted(RuntimeError):
     """The watchdog cancelled a download (stalled, too big, disk nearly full, or out of time)."""
 
 
+LIVE = {"jpg": b"", "url": "", "title": "", "note": "", "seq": 0, "t": 0.0, "log": []}  # live view, read by web.py
+
+
+def live_log(text: str):
+    LIVE["log"] = (LIVE["log"] + [f"{time.strftime('%H:%M:%S')}  {text}"])[-40:]
+    LIVE["seq"] += 1
+
+
 BROWSER_EXES = {"chrome.exe", "chromium.exe", "headless_shell.exe", "chrome-headless-shell.exe"}
 DISK_RESERVE =2 * 1024 ** 3  # always leave this much free on the quarantine drive
 
@@ -192,12 +200,22 @@ class Session:
                 if resp is None or resp.status < 400 or resp.status in (401, 403, 404, 410):
                     self.page.wait_for_selector("a[href]", state="attached", timeout=10_000)
                     self._wait_fragments()
+                    self.snap()
                     return
                 last = f"HTTP {resp.status}"
             except Exception as e:
                 last = str(e).split("\n")[0]
             self.page.wait_for_timeout(min(2000 * 2 ** attempt, 30_000))
         raise RuntimeError(f"could not load {url}: {last}")
+
+    def snap(self, note: str = ""):
+        """Publish a small screenshot of the current page for the app's live view. Never raises."""
+        try:
+            jpg = self.page.screenshot(type="jpeg", quality=70, timeout=5_000)
+            LIVE.update(jpg=jpg, url=self.page.url, title=self.page.title()[:120], note=note,
+                        seq=LIVE["seq"] + 1, t=time.time())
+        except Exception:
+            pass
 
     def _wait_fragments(self, limit_ms=10_000):
         """Some pages (GitHub release assets) fill in their file list after load via <include-fragment>.
@@ -231,6 +249,7 @@ class Session:
                 except Exception:
                     pass
                 self._wait_fragments()
+                self.snap("after searching the site")
                 return True
             except Exception:
                 continue

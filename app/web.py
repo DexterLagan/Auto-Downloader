@@ -84,9 +84,26 @@ def state():
     jobs = store.jobs()
     for j in jobs:  # keep the list light; details come from /api/jobs/{id}
         j["detail"] = {"model_seconds": j["detail"].get("model_seconds")}
-    return {"build": BUILD, "profiles": store.profiles(), "jobs": jobs, "counts": store.counts(),
+    return {"build": BUILD, "profiles": store.profiles(), "recipes": store.recipes(), "jobs": jobs, "counts": store.counts(),
             "worker": {"paused": worker.paused.is_set(), "current": worker.current, "last_error": worker.last_error,
                        "model": W.MODEL_FILE, "model_running": worker.llm is not None}}
+
+
+@app.get("/api/live")
+def live_meta():
+    from .fetcher import LIVE
+    return {"seq": LIVE["seq"], "url": LIVE["url"], "title": LIVE["title"], "note": LIVE["note"],
+            "age": round(time.time() - LIVE["t"]) if LIVE["t"] else None, "has_image": bool(LIVE["jpg"]),
+            "log": LIVE["log"], "job": worker.current}
+
+
+@app.get("/api/live.jpg")
+def live_image():
+    from fastapi.responses import Response
+    from .fetcher import LIVE
+    if not LIVE["jpg"]:
+        raise HTTPException(404)
+    return Response(LIVE["jpg"], media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/settings")
@@ -119,6 +136,52 @@ def add_profile(p: ProfileIn):
         raise HTTPException(400, str(e))
     except Exception as e:  # duplicate name etc.
         raise HTTPException(400, str(e))
+
+
+@app.put("/api/profiles/{pid}")
+def edit_profile(pid: int, p: ProfileIn):
+    _wrap(store.update_profile, pid, p.name, p.domains)
+    return {"ok": True}
+
+
+class RecipeIn(BaseModel):
+    search_url: str = ""
+    query: str = ""
+    file_url: str = ""
+
+
+@app.post("/api/recipes")
+def add_recipe(r: RecipeIn):
+    return {"domain": _wrap(store.add_recipe, r.search_url, r.query, r.file_url)}
+
+
+@app.delete("/api/recipes/{domain}")
+def del_recipe(domain: str):
+    store.delete_recipe(domain)
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{jid}/teach")
+def teach_from_job(jid: int):
+    """Learn from a job that found the right file: remember its site's search address and file location."""
+    import ast
+    import re
+    j = store.job(jid)
+    if not j or not j["chosen_url"]:
+        raise HTTPException(400, "this job did not pick a file, so there is nothing to learn from")
+    search_url = query = ""
+    for s in j["detail"].get("steps", []):
+        m = re.match(r"site search for (.+): ok$", s.get("note", ""))
+        if m and s.get("page_url"):
+            try:
+                search_url, query = s["page_url"], ast.literal_eval(m.group(1))
+            except Exception:
+                pass
+    try:
+        domain = store.add_recipe(search_url, query, j["chosen_url"])
+    except ValueError:  # the query is not in the results address (a form post, say): keep just the file location
+        domain = store.add_recipe("", "", j["chosen_url"])
+    return {"domain": domain}
 
 
 @app.delete("/api/profiles/{pid}")

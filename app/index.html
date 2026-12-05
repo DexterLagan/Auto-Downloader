@@ -28,10 +28,21 @@
   .verified { color:var(--ok); border-color:var(--ok); } .needs_review { color:var(--warn); border-color:var(--warn); }
   .searching, .downloading, .verifying { color:var(--acc); border-color:var(--acc); } .discarded { color:var(--mut); }
   .mut { color:var(--mut); } .small { font-size:12px; } .row { display:flex; gap:6px; flex-wrap:wrap; }
+  #layout { display:flex; gap:20px; align-items:flex-start; max-width:2400px; margin:0 auto; padding:0 16px; }
+  #layout main { flex:1; min-width:0; margin:0; padding:16px 0; }
+  #grip { position:absolute; left:-9px; top:0; bottom:0; width:10px; cursor:col-resize; }
+  #grip::after { content:""; position:absolute; left:3px; top:calc(50% - 22px); height:44px; width:4px; border-radius:2px; background:var(--line); }
+  #grip:hover::after { background:var(--acc); }
+  body.resizing { user-select:none; cursor:col-resize; } body.resizing img { pointer-events:none; }
+  #live { position:sticky; width:var(--livew, 44vw); min-width:320px; max-width:80vw; flex:none; position:sticky; top:16px; margin-top:16px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; }
+  #live img { width:100%; border:1px solid var(--line); border-radius:6px; background:var(--bg); display:block; min-height:120px; }
+  #live .u { word-break:break-all; margin:6px 0 2px; } #livelog { max-height:180px; overflow:auto; font:12px/1.4 ui-monospace, Consolas, monospace; margin-top:6px; white-space:pre-wrap; }
+  @media (max-width:1100px) { #layout { flex-direction:column; } #live { width:100%; max-width:100%; position:static; } #grip { display:none; } }
   .url { word-break:break-all; } #msg { min-height:20px; } .err { color:var(--bad); }
 </style>
 </head>
 <body>
+<div id="layout">
 <main>
   <h1>Auto-Downloader</h1>
   <div class="bar" id="bar"></div>
@@ -44,7 +55,7 @@
       <label for="pname">New profile name</label><input id="pname" placeholder="Debian and Alpine mirrors">
       <label for="pdomains">Allowed domains, one per line (hostnames only; subdomains are included)</label>
       <textarea id="pdomains" placeholder="cdimage.debian.org&#10;dl-cdn.alpinelinux.org"></textarea>
-      <p><button class="primary" id="addProfile">Save profile</button></p>
+      <p><button class="primary" id="addProfile">Save profile</button> <button id="cancelEdit" hidden>Cancel edit</button></p>
     </section>
     <section>
       <h2>Add jobs</h2>
@@ -54,6 +65,16 @@
       <p><button class="primary" id="addJobs">Queue jobs</button></p>
     </section>
   </div>
+
+  <section>
+    <h2>Teach a site</h2>
+    <div class="small mut">Show it one example and it reuses what it learns for other titles on the same site: where the site's search results live, and where its files are. Or press <b>Teach</b> on a job that found the right file.</div>
+    <label for="tsearch">Address of a search-results page (optional)</label><input id="tsearch" placeholder="https://example.org/search?q=alpine+virt">
+    <label for="tquery">The search words used in that address</label><input id="tquery" placeholder="alpine virt">
+    <label for="tfile">Address of one file you want from that site (optional)</label><input id="tfile" placeholder="https://example.org/files/alpine-virt-3.24.4-x86_64.iso">
+    <p><button class="primary" id="addRecipe">Teach this site</button></p>
+    <div id="recipes" class="small"></div>
+  </section>
 
   <section>
     <details id="settings">
@@ -79,6 +100,15 @@
     <div class="scroll"><table><thead><tr><th>#</th><th>Title</th><th>Profile</th><th>Status</th><th>Reason / result</th></tr></thead><tbody id="jobs"></tbody></table></div>
   </section>
 </main>
+<aside id="live" hidden>
+  <div id="grip" title="Drag to resize"></div>
+  <h2>Live browser <span class="small mut">(drag the left edge to resize)</span></h2>
+  <img id="liveimg" alt="Nothing loaded yet. The page the model is looking at appears here while a job runs.">
+  <div class="u small" id="liveurl"></div>
+  <div class="small mut" id="livemeta"></div>
+  <div id="livelog" class="mut"></div>
+</aside>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 const H = {'Content-Type':'application/json','X-AutoDL':'1'};
@@ -111,13 +141,20 @@ function render() {
     el('span', {}, `Model: ${w.model}${w.model_running ? ' (loaded)' : ' (loads on first job)'}`),
     ...['queued','searching','downloading','verifying','verified','needs_review','discarded'].filter(k => c[k]).map(k => el('span', {}, pill(k), ' ' + c[k])),
     el('button', { onclick: () => act(() => api('POST', '/api/worker/' + (w.paused ? 'resume' : 'pause'))) }, w.paused ? 'Resume' : 'Pause'),
+    el('button', { onclick: () => setLive(!liveOn) }, liveOn ? 'Hide browser' : 'Show browser'),
     ...(w.last_error ? [el('span', { class: 'err' }, 'Last error: ' + w.last_error)] : []));
 
   const pl = $('profiles'); pl.replaceChildren(...(s.profiles.length ? s.profiles.map(p =>
     el('div', { class: 'row', style: 'margin-bottom:6px;align-items:center' },
       el('b', {}, p.name),
       el('span', { class: 'mut' }, p.domains[0] === '*' ? 'no domain limit: starts from a web search; results always go to review' : p.domains.join(', ')),
-      ...(p.domains[0] === '*' ? [] : [el('button', { class: 'danger small', onclick: () => confirm('Delete profile ' + p.name + '?') && act(() => api('DELETE', '/api/profiles/' + p.id)) }, 'Delete')]))) : [el('span', { class: 'mut' }, 'No profiles yet. Create one first.')]));
+      ...(p.domains[0] === '*' ? [] : [el('button', { class: 'small', onclick: () => editProfile(p) }, 'Edit'), el('button', { class: 'danger small', onclick: () => confirm('Delete profile ' + p.name + '?') && act(() => api('DELETE', '/api/profiles/' + p.id)) }, 'Delete')]))) : [el('span', { class: 'mut' }, 'No profiles yet. Create one first.')]));
+  $('recipes').replaceChildren(...(s.recipes.length ? s.recipes.map(r =>
+    el('div', { class: 'row', style: 'margin-top:6px;align-items:center' },
+      el('b', {}, r.domain),
+      el('span', { class: 'mut' }, [r.search_template ? 'search: ' + r.search_template : '', r.file ? `files: ${r.file.host}${r.file.path_prefix}*${r.file.ext}` : ''].filter(Boolean).join('  ·  ')),
+      el('button', { class: 'danger small', onclick: () => confirm('Forget what was taught for ' + r.domain + '?') && act(() => api('DELETE', '/api/recipes/' + encodeURIComponent(r.domain))) }, 'Forget'))) :
+    [el('span', { class: 'mut' }, 'Nothing taught yet.')]));
   const sel = $('jprofile'), keep = sel.value;
   sel.replaceChildren(...s.profiles.map(p => el('option', { value: p.id }, p.name))); if (keep) sel.value = keep;
 
@@ -128,13 +165,14 @@ function render() {
     el('td', { class: 'small url' }, j.file_path || '', j.file_path && j.chosen_url ? el('br') : '', j.chosen_url || ''),
     el('td', {}, el('div', { class: 'row' },
       ...(j.file_path ? [el('button', { onclick: () => confirm('Accept this file into the library without full verification?') && act(() => api('POST', `/api/jobs/${j.id}/accept`), 'Accepted.') }, 'Accept')] : []),
+      ...(j.chosen_url ? [teachBtn(j)] : []),
       el('button', { onclick: () => act(() => api('POST', `/api/jobs/${j.id}/retry`), 'Queued again.') }, 'Retry'),
       el('button', { class: 'danger', onclick: () => confirm('Discard this job and delete its file?') && act(() => api('POST', `/api/jobs/${j.id}/discard`)) }, 'Discard'))))) :
     [el('tr', {}, el('td', { colspan: 4, class: 'mut' }, 'Nothing waiting for review.'))]));
 
   $('jobs').replaceChildren(...(s.jobs.length ? s.jobs.map(j => el('tr', {},
     el('td', {}, String(j.id)), el('td', {}, j.title), el('td', { class: 'small mut' }, j.profile_name), el('td', {}, pill(j.status)),
-    el('td', { class: 'small url' }, j.status === 'verified' ? (j.file_path || '') : (j.reason || '')))) :
+    el('td', { class: 'small url' }, j.status === 'verified' ? (j.file_path || '') : (j.reason || ''), ...(j.status === 'verified' && j.chosen_url ? [' ', teachBtn(j)] : [])))) :
     [el('tr', {}, el('td', { colspan: 5, class: 'mut' }, 'No jobs yet.'))]));
 }
 
@@ -143,10 +181,42 @@ async function load() {
   catch (e) { say(STATIC_PREVIEW ? e.message : 'Cannot reach the service: ' + e.message + ' (retrying)', true); }
 }
 
+let editingId = null;
+function endEdit() { editingId = null; $('pname').value = ''; $('pdomains').value = ''; $('addProfile').textContent = 'Save profile'; $('cancelEdit').hidden = true; }
+function editProfile(p) {
+  editingId = p.id; $('pname').value = p.name; $('pdomains').value = p.domains.join('\n');
+  $('addProfile').textContent = 'Update profile'; $('cancelEdit').hidden = false; $('pname').focus();
+  say('Editing "' + p.name + '": change the name or the domain list, then press Update profile.');
+}
+$('cancelEdit').onclick = () => { endEdit(); say(''); };
 $('addProfile').onclick = () => act(async () => {
-  await api('POST', '/api/profiles', { name: $('pname').value, domains: $('pdomains').value.split(/\r?\n/).filter(x => x.trim()) });
-  $('pname').value = ''; $('pdomains').value = '';
+  const body = { name: $('pname').value, domains: $('pdomains').value.split(/\r?\n/).filter(x => x.trim()) };
+  if (editingId) await api('PUT', '/api/profiles/' + editingId, body); else await api('POST', '/api/profiles', body);
+  endEdit();
 }, 'Profile saved.');
+function teachBtn(j) {
+  return el('button', { class: 'small', title: 'Remember how this site was searched and where its files are, for other titles',
+    onclick: () => act(async () => { const r = await api('POST', `/api/jobs/${j.id}/teach`); say('Learned from job #' + j.id + ': ' + r.domain); }) }, 'Teach');
+}
+$('addRecipe').onclick = () => act(async () => {
+  const r = await api('POST', '/api/recipes', { search_url: $('tsearch').value, query: $('tquery').value, file_url: $('tfile').value });
+  $('tsearch').value = ''; $('tquery').value = ''; $('tfile').value = ''; say('Learned ' + r.domain + '.');
+});
+// resizable live panel
+(function () {
+  let w = 0; try { w = +localStorage.getItem('autodl.livew') || 0; } catch (e) {}
+  if (w) document.documentElement.style.setProperty('--livew', w + 'px');
+  const grip = $('grip');
+  grip.onpointerdown = ev => {
+    ev.preventDefault(); grip.setPointerCapture(ev.pointerId); document.body.classList.add('resizing');
+    grip.onpointermove = e => {
+      w = Math.max(320, Math.min(window.innerWidth * 0.8, $('live').getBoundingClientRect().right - e.clientX));
+      document.documentElement.style.setProperty('--livew', w + 'px');
+    };
+    grip.onpointerup = () => { grip.onpointermove = grip.onpointerup = null; document.body.classList.remove('resizing');
+      try { localStorage.setItem('autodl.livew', String(Math.round(w))); } catch (e) {} };
+  };
+})();
 $('addJobs').onclick = () => act(async () => {
   const r = await api('POST', '/api/jobs', { profile_id: +$('jprofile').value, text: $('jtext').value });
   $('jtext').value = ''; say(`Queued ${r.added} job(s).`);
@@ -165,7 +235,29 @@ $('saveSettings').onclick = async () => {
     await loadSettings();
   } catch (e) { say(e.message, true); }
 };
-loadSettings(); load(); if (!STATIC_PREVIEW) setInterval(load, 3000);
+let liveOn = false, liveSeq = -1;
+try { liveOn = localStorage.getItem('autodl.live') === '1'; } catch (e) {}
+function setLive(on) {
+  liveOn = on; $('live').hidden = !on;
+  try { localStorage.setItem('autodl.live', on ? '1' : '0'); } catch (e) {}
+  if (state) render();
+  if (on) pollLive();
+}
+async function pollLive() {
+  if (!liveOn || STATIC_PREVIEW) return;
+  try {
+    const m = await api('GET', '/api/live');
+    if (m.seq !== liveSeq) {
+      liveSeq = m.seq;
+      if (m.has_image) $('liveimg').src = '/api/live.jpg?' + m.seq;
+      $('liveurl').textContent = m.url;
+      $('livemeta').textContent = (m.title ? m.title + ' · ' : '') + (m.age != null ? m.age + ' s ago' : 'no page yet') + (m.job ? ` · job #${m.job}` : ' · idle');
+      const lg = $('livelog'); lg.textContent = m.log.join('\n'); lg.scrollTop = lg.scrollHeight;
+    }
+  } catch (e) {}
+}
+$('live').hidden = !liveOn;
+loadSettings(); load(); if (!STATIC_PREVIEW) { setInterval(load, 3000); setInterval(pollLive, 1500); pollLive(); }
 </script>
 </body>
 </html>

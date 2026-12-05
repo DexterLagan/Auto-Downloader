@@ -1,4 +1,4 @@
-"""Background worker: one job at a time. Search with the model, download, verify, file the result."""
+﻿"""Background worker: one job at a time. Search with the model, download, verify, file the result."""
 import os
 import shutil
 import threading
@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 from . import config
 from .chooser import Outcome, find_file
-from .fetcher import DownloadAborted, NotAFile, Session, finish
+from .fetcher import DownloadAborted, NotAFile, Session, finish, live_log
 from .llm import LlamaServer
 from .store import Store
 
@@ -62,22 +62,24 @@ class Worker(threading.Thread):
         profile = st.profile(job["profile_id"])
         jid = job["id"]
         anysite = profile["domains"] == ["*"]
-        start = job["hint_url"] or ("https://www.bing.com/" if anysite else f"https://{profile['domains'][0]}/")
+        recipes = st.recipes()
+        start =job["hint_url"] or ("https://www.bing.com/" if anysite else f"https://{profile['domains'][0]}/")
         st.update(jid, status="searching", reason="", attempts=job["attempts"] + 1)
+        live_log(f"job #{jid}: {job['title']}")
         sess = Session(profile["domains"])
         try:
             if not sess.allow.check(start)[0]:
                 st.update(jid, status="needs_review", reason=f"hint URL is outside the source profile: {start}")
                 return
             if job["hint_url"]:
-                out = find_file(self._ensure_llm(), sess, job["title"], start)
+                out = find_file(self._ensure_llm(), sess, job["title"], start, recipes=recipes)
             elif anysite:  # no site limit and no start page: begin from web search results
-                out = find_file(self._ensure_llm(), sess, job["title"], start, web=True)
+                out = find_file(self._ensure_llm(), sess, job["title"], start, web=True, recipes=recipes)
             else:  # no start page: search each allowed site in turn with its own search box
                 notes = []
                 for dom in profile["domains"]:
                     try:
-                        out = find_file(self._ensure_llm(), sess, job["title"], f"https://{dom}/", search=True)
+                        out = find_file(self._ensure_llm(), sess, job["title"], f"https://{dom}/", search=True, recipes=recipes)
                     except Exception as e:  # one dead site must not stop the others
                         out = Outcome("give_up", steps=[{"url": dom, "note": f"site failed: {str(e)[:120]}"}])
                     notes += out.steps
@@ -154,3 +156,4 @@ def discard(store: Store, jid: int):
         raise ValueError("only review jobs can be discarded")
     _drop_review_file(job)
     store.update(jid, status="discarded", reason=f"discarded by hand (was: {job['reason']})"[:300], file_path=None)
+

@@ -1,10 +1,10 @@
 """Numbered-link prompt and step loop. The model only picks a number from a list the harness built."""
 import re
 from dataclasses import dataclass, field
-from urllib.parse import urlparse
+from urllib.parse import quote, quote_plus, urlparse
 
 from . import config
-from .fetcher import Link, Session
+from .fetcher import Link, Session, live_log
 from .verify import toks
 
 SKIP_SUFFIXES = (".sha256", ".sha256sum", ".sha512", ".md5", ".asc", ".sig", ".torrent", ".jigdo", ".template",
@@ -35,7 +35,27 @@ def version_key(name: str):
     return (0, 1 if PRERELEASE_RE.search(name) else 0, nums)
 
 
-def candidates(title: str, links: list[Link], page_url: str = "", limit=config.MAX_PAGE_LINKS) -> list[Link]:
+def recipe_for(recipes, url: str):
+    """The taught recipe (if any) for the site that `url` belongs to."""
+    host = (urlparse(url).hostname or "").lower()
+    host = host[4:] if host.startswith("www.") else host
+    for r in recipes or ():
+        if host == r["domain"] or host.endswith("." + r["domain"]):
+            return r
+    return None
+
+
+def looks_like_taught_file(recipe, href: str) -> bool:
+    f = (recipe or {}).get("file")
+    if not f:
+        return False
+    u = urlparse(href)
+    host = (u.hostname or "").lower()
+    return (host == f["host"] or host.endswith("." + f["host"])) and u.path.startswith(f["path_prefix"]) \
+        and (not f["ext"] or u.path.lower().endswith(f["ext"]))
+
+
+def candidates(title: str, links: list[Link], page_url: str = "", limit=config.MAX_PAGE_LINKS, recipe=None) -> list[Link]:
     """Code-side filter: drop sort links, links up the folder tree, checksum/signature files; rank by
     title-token overlap. If the title names no version, equal matches are ordered newest final release first."""
     want = set(toks(title))
@@ -55,7 +75,8 @@ def candidates(title: str, links: list[Link], page_url: str = "", limit=config.M
             out.append(l)
     def rank(l):
         have = set(toks(l.filename + " " + l.text))
-        return (-len(want & have), version_key(l.filename) if unversioned else ())
+        taught = 2 if looks_like_taught_file(recipe, l.href) else 0  # files shaped like the one the user showed us
+        return (-len(want & have) - taught, version_key(l.filename) if unversioned else ())
     out = sorted(out, key=rank)[:limit]   # stable: ties keep page order
     return out
 
@@ -90,7 +111,8 @@ QUERY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["q
                 "properties": {"query": {"type": "string", "maxLength": 60}}}
 
 
-def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, search=False, web=False) -> Outcome:
+def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, search=False, web=False,
+              recipes=None) -> Outcome:
     """Fresh conversation per step (no history). Returns the chosen download link without downloading it.
 
     search=True: the start page is a site's home page, so type a short query from the title into the site's own
@@ -120,6 +142,7 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
                 break
             rec["picked"] = shown[n - 1].href
             out.steps.append(rec)
+            live_log(f"model: {d['action']} -> {shown[n - 1].text[:60]} ({d['reason'][:60]})")
             if d["action"] == "download":
                 out.result, out.link = "download", shown[n - 1]
                 break
@@ -130,14 +153,24 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
             r = llm.chat_json(QUERY_SYSTEM, f"Request: {title}", QUERY_SCHEMA, max_tokens=40)
             query = r["json"]["query"].strip() or title
             out.seconds += r["seconds"]
-            found = session.search(query)
+            taught = recipe_for(recipes, url)
+            found = False
+            if taught and taught.get("search_template"):  # the user showed us this site's search address
+                q = {"plus": quote_plus, "pct": quote}.get(taught.get("q_style"), lambda s: s)(query)
+                try:
+                    session.open(taught["search_template"].replace("{q}", q))
+                    found = True
+                except Exception:
+                    pass
+            found = found or session.search(query)
             out.steps.append({"url": url, "note": f"site search for {query!r}: " + ("ok" if found else "no search box"),
                               "page_url": session.page.url})
+            live_log(f"searched {urlparse(url).hostname} for {query!r}" + (" (taught address)" if taught and found else ""))
             if not found:
                 break
             visited.add(session.page.url)
         all_links = session.links()
-        shown = candidates(title, all_links, session.page.url)
+        shown = candidates(title, all_links, session.page.url, recipe=recipe_for(recipes, session.page.url))
         if not shown:
             out.steps.append({"url": url, "note": "no candidate links", "page_url": session.page.url,
                               "title": session.page.title(), "links_total": len(all_links),
@@ -152,10 +185,12 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
         n = d["link"]
         if d["action"] == "give_up" or not (1 <= n <= len(shown)):
             out.steps.append(rec)
+            live_log(f"model: gave up ({d['reason'][:80]})")
             break
         pick = shown[n - 1]
         rec["picked"] = pick.href
         out.steps.append(rec)
+        live_log(f"model: {d['action']} -> {pick.text[:60] or pick.filename} ({d['reason'][:60]})")
         if d["action"] == "download" and step < max_steps - 1 and not pick.filename.lower().endswith(tuple(config.ALLOWED_EXTENSIONS)):
             d["action"] = "open"  # no file extension: probably a game/product page; look for the real file link on it
             rec["note"] = "download pick has no file extension: opening it as a page first"

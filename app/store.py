@@ -2,10 +2,11 @@
 import csv
 import io
 import json
+import os
 import sqlite3
 import threading
 from datetime import datetime, timezone
-from urllib.parse import urlparse
+from urllib.parse import quote, quote_plus, urlparse
 
 from .config import HOME
 
@@ -22,7 +23,44 @@ CREATE TABLE IF NOT EXISTS jobs (
   status TEXT NOT NULL DEFAULT 'queued', reason TEXT DEFAULT '', chosen_url TEXT, file_path TEXT,
   attempts INTEGER NOT NULL DEFAULT 0, detail TEXT DEFAULT '{}', created TEXT NOT NULL, updated TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+CREATE TABLE IF NOT EXISTS recipes (
+  domain TEXT PRIMARY KEY, data TEXT NOT NULL, created TEXT NOT NULL);
 """
+
+
+def site_key(host: str) -> str:
+    host = (host or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def make_recipe(search_url: str, query: str, file_url: str) -> tuple[str, dict]:
+    """Derive what to reuse for a site from one worked example.
+    search_template: the search-results URL with the example query replaced by {q}.
+    file: where the files live (host, folder prefix, extension), used to rank links on later pages."""
+    search_url, query, file_url = search_url.strip(), query.strip(), file_url.strip()
+    for u in (search_url, file_url):
+        if u and urlparse(u).scheme not in ("http", "https"):
+            raise ValueError(f"not a web address: {u}")
+    if not search_url and not file_url:
+        raise ValueError("give a search-results address, a file address, or both")
+    data = {}
+    if search_url:
+        if not query:
+            raise ValueError("say which search words appear in the search-results address")
+        for style, v in (("plus", quote_plus(query)), ("pct", quote(query)), ("raw", query)):
+            i = search_url.lower().find(v.lower())
+            if i >= 0:
+                data["search_template"] = search_url[:i].replace("{", "%7B") + "{q}" + search_url[i + len(v):].replace("{", "%7B")
+                data["q_style"] = style
+                break
+        else:
+            raise ValueError("those search words were not found in the search-results address")
+    if file_url:
+        f = urlparse(file_url)
+        data["file"] = {"host": site_key(f.hostname), "path_prefix": f.path.rsplit("/", 1)[0] + "/",
+                        "ext": os.path.splitext(f.path)[1].lower()}
+    host = urlparse(search_url or file_url).hostname
+    return site_key(host), data
 
 
 def now():
@@ -73,6 +111,35 @@ class Store:
         # the built-in "any site" profile first, so it is the default choice
         return [{**dict(r), "domains": json.loads(r["domains"])}
                 for r in self._q("SELECT * FROM profiles ORDER BY domains != '[\"*\"]', name")]
+
+    def update_profile(self, pid: int, name: str, domains: list[str]):
+        p = self.profile(pid)
+        if not p:
+            raise ValueError("unknown profile")
+        if p["domains"] == ["*"]:
+            raise ValueError("the built-in 'any site' profile cannot be edited")
+        doms = sorted({clean_domain(d) for d in domains})
+        if not name.strip() or not doms:
+            raise ValueError("a profile needs a name and at least one domain")
+        try:
+            self._q("UPDATE profiles SET name=?, domains=? WHERE id=?", (name.strip(), json.dumps(doms), pid), commit=True)
+        except sqlite3.IntegrityError:
+            raise ValueError("another profile already has that name")
+
+    # --- taught sites ---------------------------------------------------
+    def recipes(self):
+        return [{"domain": r["domain"], **json.loads(r["data"])} for r in self._q("SELECT * FROM recipes ORDER BY domain")]
+
+    def add_recipe(self, search_url: str, query: str, file_url: str) -> str:
+        domain, data = make_recipe(search_url, query, file_url)
+        old = self._q("SELECT data FROM recipes WHERE domain=?", (domain,)).fetchone()
+        if old:  # teaching more about the same site adds to what is known
+            data = {**json.loads(old["data"]), **data}
+        self._q("INSERT OR REPLACE INTO recipes(domain,data,created) VALUES(?,?,?)", (domain, json.dumps(data), now()), commit=True)
+        return domain
+
+    def delete_recipe(self, domain: str):
+        self._q("DELETE FROM recipes WHERE domain=?", (domain,), commit=True)
 
     def profile(self, pid: int):
         r = self._q("SELECT * FROM profiles WHERE id=?", (pid,)).fetchone()
