@@ -25,9 +25,12 @@ anything beyond "pick link number N".
   its decisions.
 - **Protects your disk.** A watchdog cancels downloads that stall, grow past the size limit, run too long, or would fill the drive.
 
-## Install
+## Download and install
 
-1. Run `Auto-Downloader_<version>_x64-setup.exe`. It installs for the current user only (no administrator prompt), adds a Start menu
+**[Download the latest installer from the Releases page](https://github.com/DexterLagan/Auto-Downloader/releases/latest)**
+(the `...-setup.exe` file; the `.sha256` file next to it lets you check the download).
+
+1. Run the setup `.exe`. It installs for the current user only (no administrator prompt), adds a Start menu
    entry, and offers **Run Auto-Downloader** on the last page.
 2. On first launch the app downloads what it needs and shows progress. Downloads resume if interrupted and are checked before use.
 
@@ -123,11 +126,12 @@ Needs Rust with the MSVC build tools, and `cargo install tauri-cli --version "^2
 ```powershell
 scripts\build-bundle.ps1          # embedded Python 3.13 + packages + app\  ->  src-tauri\bundle\
 cd src-tauri
-cargo tauri build                 # -> target\release\bundle\nsis\Auto-Downloader_<version>_x64-setup.exe (about 41 MB)
+cargo tauri build                 # -> src-tauri\target\release\bundle\nsis\ (the setup .exe, about 41 MB)
 ```
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds the same installer and attaches it to a draft release with its
-SHA-256 (this workflow has not been run yet).
+**Releasing:** push a tag such as `v0.1.0`. `.github/workflows/release.yml` builds the installer on GitHub (about 25 minutes), sets the
+app version from the tag, and attaches the setup `.exe` and its SHA-256 file to a **draft** release. Open the
+[Releases page](https://github.com/DexterLagan/Auto-Downloader/releases), check the draft, and publish it.
 
 **Run from source** (without the desktop shell): populate `runtime\`, `models\` and `data\` (the installed app's folder works), then
 `.\run.ps1` and open http://127.0.0.1:8800.
@@ -162,7 +166,10 @@ Measured on the target machine: Gemma 4 E4B reads about 110-130 tokens/s and wri
 Working end to end: installer and first-run setup, profiles (create, edit, delete), any-site web search, on-site search, taught sites,
 live browser view, verification, review queue, watchdog and settings.
 
-Not done or not verified: the release workflow has never run; the installer is unsigned; ClamAV detection of a real infection was not
+The release workflow has run once successfully (tag `v0.1.0`, draft release with installer and checksum); the installer it built has not
+been installed and tried yet.
+
+Not done or not verified: the installer is unsigned; ClamAV detection of a real infection was not
 exercised (Windows Defender removes the test file first; the fail-closed path is proven); the ClamAV archive's Cisco signature is not
 checked; sites that need clicks, countdowns or bot checks are out of reach by design; there is no login or multi-user support.
 No licence has been chosen yet, so all rights are reserved by default.
