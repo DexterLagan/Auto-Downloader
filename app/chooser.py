@@ -111,13 +111,60 @@ QUERY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["q
                 "properties": {"query": {"type": "string", "maxLength": 60}}}
 
 
+FILLER_WORDS = {"rom", "roms", "iso", "download", "free", "full"}
+PLATFORM_WORDS = {"ps1", "ps2", "ps3", "ps4", "psx", "psp", "playstation", "gba", "gbc", "gb", "nds", "3ds", "n64", "snes",
+                  "nes", "gamecube", "gcn", "wii", "wiiu", "switch", "xbox", "dreamcast", "saturn", "genesis", "megadrive",
+                  "windows", "win64", "x64", "pc"}
+GATE_STOP = {"the", "a", "an", "of", "and", "for", "to", "in", "on"}
+
+QUERIES_SYSTEM = (
+    "You write web-search queries for finding one file. Reply with JSON only: a list of 2 to 5 queries, from most "
+    "specific to broadest. Typical steps: the title without filler words (ROM, ISO, download, free); then without the "
+    "platform or edition (PS2, Windows, x64); then the bare product name. You may add one alternative spelling or "
+    "wording. Never invent facts. Do not repeat a query and do not repeat any query already tried.")
+QUERIES_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["queries"],
+                  "properties": {"queries": {"type": "array", "minItems": 1, "maxItems": 5,
+                                             "items": {"type": "string", "maxLength": 60}}}}
+
+
+def base_queries(title: str) -> list[str]:
+    """The rule-based ladder: full title, without filler words, without the platform. Always tried, whatever the model says."""
+    strip = lambda w: w.lower().strip(",.:;()[]")
+    nofill = [w for w in title.split() if strip(w) not in FILLER_WORDS]
+    noplat = [w for w in nofill if strip(w) not in PLATFORM_WORDS]
+    out = []
+    for q in (title.strip(), " ".join(nofill), " ".join(noplat)):
+        if not any(len(t) >= 3 and t.isalpha() for t in toks(q)):
+            continue  # nothing searchable is left (just a number, say)
+        if q and q.lower() not in {x.lower() for x in out}:
+            out.append(q)
+    return out
+
+
+def plan_queries(llm, title: str, tried=()) -> list[str]:
+    """Search words to try, most specific first: the rule-based ladder plus the model's own ideas, minus what failed already."""
+    seen = {q.lower() for q in tried}
+    ladder = [] if tried else base_queries(title)  # the first plan starts with the rule-based ladder
+    try:
+        note = f"Title: {title}" + (f"\nAlready tried, found nothing: {'; '.join(tried)}" if tried else "")
+        extra = llm.chat_json(QUERIES_SYSTEM, note, QUERIES_SCHEMA, max_tokens=150)["json"]["queries"]
+    except Exception:
+        extra = []
+    out = []
+    for q in ladder + [str(x).strip() for x in extra]:
+        if q and q.lower() not in seen and any(len(t) >= 3 and t.isalpha() for t in toks(q)):
+            seen.add(q.lower())
+            out.append(q)
+    return out[:6]
+
+
 def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, search=False, web=False,
-              recipes=None) -> Outcome:
+              recipes=None, query: str | None = None, avoid=()) -> Outcome:
     """Fresh conversation per step (no history). Returns the chosen download link without downloading it.
 
     search=True: the start page is a site's home page, so type a short query from the title into the site's own
     search box first and work from the results page. web=True: no site is given, so start from web search results."""
-    out, visited = Outcome("give_up"), set()
+    out, visited, searched = Outcome("give_up"), set(), False
     url = start_url
     for step in range(max_steps):
         if url in visited:
@@ -126,7 +173,7 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
         visited.add(url)
         notes = ""
         if web and step == 0:
-            shown = session.web_results(f"{title} download")
+            shown = [l for l in session.web_results(f"{query or title} download") if l.href not in avoid]
             if not shown:
                 out.steps.append({"url": "web search", "note": "web search returned no usable results"})
                 break
@@ -150,9 +197,10 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
             continue
         session.open(url)
         if search and step == 0:
-            r = llm.chat_json(QUERY_SYSTEM, f"Request: {title}", QUERY_SCHEMA, max_tokens=40)
-            query = r["json"]["query"].strip() or title
-            out.seconds += r["seconds"]
+            if not query:  # the caller normally supplies the words; ask the model only when it did not
+                r = llm.chat_json(QUERY_SYSTEM, f"Request: {title}", QUERY_SCHEMA, max_tokens=40)
+                query = r["json"]["query"].strip() or title
+                out.seconds += r["seconds"]
             taught = recipe_for(recipes, url)
             found = False
             if taught and taught.get("search_template"):  # the user showed us this site's search address
@@ -166,10 +214,16 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
             out.steps.append({"url": url, "note": f"site search for {query!r}: " + ("ok" if found else "no search box"),
                               "page_url": session.page.url})
             live_log(f"searched {urlparse(url).hostname} for {query!r}" + (" (taught address)" if taught and found else ""))
-            if not found:
-                break
+            searched = found  # no search box (a plain directory listing, say): browse the page as it is
             visited.add(session.page.url)
-        all_links = session.links()
+        all_links = [l for l in session.links() if l.href not in avoid]
+        if search and step == 0 and searched:  # did the results page mention the thing at all? if not, try other words instead of guessing
+            core = {t for t in toks(query or title) if t not in GATE_STOP}
+            need = max(1, -(-len(core) * 3 // 5))
+            if core and not any(len(core & set(toks(l.text + " " + l.filename))) >= need for l in all_links):
+                out.steps.append({"url": url, "note": f"no result on the page mentions {query!r}", "page_url": session.page.url})
+                live_log(f"no results mention {query!r}")
+                break
         shown = candidates(title, all_links, session.page.url, recipe=recipe_for(recipes, session.page.url))
         if not shown:
             out.steps.append({"url": url, "note": "no candidate links", "page_url": session.page.url,

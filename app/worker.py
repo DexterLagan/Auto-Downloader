@@ -1,20 +1,25 @@
-﻿"""Background worker: one job at a time. Search with the model, download, verify, file the result."""
+﻿"""Background worker: one job at a time. Search with the model, download, verify, file the result.
+
+Politeness rules (some sites allow one download per IP and block the next until the first finishes):
+  * only one job, and so one download, runs at a time;
+  * a pause (default 60 s) separates one job from the next, and one search from the next inside a job;
+  * a title may keep trying (other search words, other sites, retries) for up to the search time (default 30 min)."""
 import os
 import shutil
 import threading
 import time
 import traceback
 from pathlib import Path
-from urllib.parse import urlparse
 
-from . import config
-from .chooser import Outcome, find_file
+from . import config, settings
+from .chooser import find_file, plan_queries
 from .fetcher import DownloadAborted, NotAFile, Session, finish, live_log
 from .llm import LlamaServer
 from .store import Store
 
 MODEL_FILE = os.environ.get("AUTODL_MODEL", "gemma-4-E4B-it-Q4_K_M.gguf")
 IDLE_STOP_S = 600  # stop llama-server after 10 idle minutes to give the RAM back
+MAX_PLANS = 3      # the first search plan, then up to two fresh ones that avoid the words already tried
 
 
 class Worker(threading.Thread):
@@ -26,6 +31,13 @@ class Worker(threading.Thread):
         self.llm: LlamaServer | None = None
         self.current: int | None = None
         self.last_error = ""
+        self.cooldown_until = 0.0       # no new job starts before this time
+        self.wait_until = 0.0           # shown in the page: what the worker is waiting for
+        self.wait_why = ""
+
+    def waiting_note(self):
+        left = self.wait_until - time.time()
+        return {"why": self.wait_why, "seconds": round(left)} if left > 0 else None
 
     def _ensure_llm(self):
         if self.llm is None:
@@ -37,6 +49,20 @@ class Worker(threading.Thread):
             self.llm.stop()
             self.llm = None
 
+    def _wait(self, seconds: float, why: str, deadline: float | None = None) -> bool:
+        """Sleep in short steps. False if the app is stopping or the time budget would run out first."""
+        end = time.time() + seconds
+        if deadline is not None and end >= deadline:
+            return False
+        self.wait_until, self.wait_why = end, why
+        while time.time() < end:
+            if self.stop_flag.is_set():
+                self.wait_until = 0.0
+                return False
+            time.sleep(min(1.0, max(0.0, end - time.time())))
+        self.wait_until = 0.0
+        return True
+
     def run(self):
         idle_since = time.time()
         while not self.stop_flag.is_set():
@@ -46,6 +72,10 @@ class Worker(threading.Thread):
                     self._stop_llm()
                 time.sleep(2)
                 continue
+            if time.time() < self.cooldown_until:  # polite pause since the last job
+                self.wait_until, self.wait_why = self.cooldown_until, "pause before the next job"
+                time.sleep(1)
+                continue
             self.current = job["id"]
             try:
                 self.process(job)
@@ -54,57 +84,116 @@ class Worker(threading.Thread):
                 self.store.update(job["id"], status="needs_review", reason=f"worker error: {e!r}"[:300],
                                   detail={"traceback": traceback.format_exc()[-2000:]})
             self.current = None
+            self.cooldown_until = time.time() + settings.load()["pause_seconds"]
             idle_since = time.time()
         self._stop_llm()
 
+    # --- one search attempt: pick a link, and download it ---------------------------------------
+    def _attempt(self, sess, job, start, avoid, **kw):
+        """Returns (outcome, quarantined path or None, problem text). A pick that opens a web page instead of a
+        file is a problem we can route around: remember the link and let the caller try something else."""
+        out = find_file(self._ensure_llm(), sess, job["title"], start, avoid=avoid, **kw)
+        if out.result != "download" or out.link is None:
+            return out, None, ""
+        self.store.update(job["id"], status="downloading", chosen_url=out.link.href)
+        try:
+            return out, sess.download(out.link, max_bytes=job["max_mb"] * 1.05e6 if job["max_mb"] else None), ""
+        except NotAFile as e:
+            avoid.add(out.link.href)
+            self.store.update(job["id"], status="searching", chosen_url=None)
+            return out, None, str(e)[:300]
+
+    def _search_all(self, sess, job, profile, recipes, anysite, deadline):
+        """Try search words (most specific first) on every allowed site, then fresh words, until a file arrives or the
+        time budget is spent. Returns (outcome, quarantined, steps, tried queries, last page problem, why we stopped)."""
+        st, jid, title = self.store, job["id"], job["title"]
+        sites = ["*"] if anysite else profile["domains"]
+        steps, tried, problem, avoid, first = [], [], "", set(), True
+        browse_only = set()  # sites with no search box: other search words would just browse the same pages again
+        for _plan in range(MAX_PLANS):
+            ladder = plan_queries(self._ensure_llm(), title, tried)
+            if not ladder:
+                break
+            live_log(f"search words: {' | '.join(ladder)}")
+            todo, errors = [(q, d) for q in ladder for d in sites], {}
+            while todo:
+                if self.stop_flag.is_set():
+                    return None, None, steps, tried, problem, "the app was stopping"
+                if time.time() >= deadline:
+                    return None, None, steps, tried, problem, "the search time ran out"
+                q, d = todo.pop(0)
+                if d in browse_only:
+                    continue
+                if not first and not self._wait(settings.load()["pause_seconds"], "pause before the next search", deadline):
+                    return None, None, steps, tried, problem, "the search time ran out"
+                first = False
+                where = "web search" if anysite else d
+                st.update(jid, status="searching", reason=f"searching {where} for {q!r}")
+                live_log(f"trying {q!r} on {where}")
+                start = "https://www.bing.com/" if anysite else f"https://{d}/"
+                try:
+                    out, quarantined, problem_now = self._attempt(sess, job, start, avoid, query=q, recipes=recipes,
+                                                                  **({"web": True} if anysite else {"search": True}))
+                except DownloadAborted:
+                    raise
+                except Exception as e:  # a dead or slow site: retry it once more later, and move on meanwhile
+                    steps.append({"query": q, "url": where, "note": f"failed: {str(e)[:150]}"})
+                    errors[(q, d)] = errors.get((q, d), 0) + 1
+                    if errors[(q, d)] < 2:
+                        todo.append((q, d))
+                    continue
+                steps += [{**s, "query": q} for s in out.steps]
+                if any("no search box" in s.get("note", "") for s in out.steps):
+                    browse_only.add(d)
+                problem = problem_now or problem
+                if quarantined:
+                    return out, quarantined, steps, tried, problem, ""
+            tried += ladder
+        return None, None, steps, tried, problem, "every search word was tried"
+
     def process(self, job: dict):
         st = self.store
+        cfg = settings.load()
         profile = st.profile(job["profile_id"])
         jid = job["id"]
         anysite = profile["domains"] == ["*"]
         recipes = st.recipes()
-        start =job["hint_url"] or ("https://www.bing.com/" if anysite else f"https://{profile['domains'][0]}/")
         st.update(jid, status="searching", reason="", attempts=job["attempts"] + 1)
         live_log(f"job #{jid}: {job['title']}")
         sess = Session(profile["domains"])
         try:
-            if not sess.allow.check(start)[0]:
-                st.update(jid, status="needs_review", reason=f"hint URL is outside the source profile: {start}")
+            if job["hint_url"]:  # the user named the start page: one look, no search words
+                start = job["hint_url"]
+                if not sess.allow.check(start)[0]:
+                    st.update(jid, status="needs_review", reason=f"hint URL is outside the source profile: {start}")
+                    return
+                out, quarantined, problem = self._attempt(sess, job, start, set(), recipes=recipes)
+                steps, tried, why_stopped = out.steps, [], ""
+            else:
+                deadline = time.time() + cfg["search_minutes"] * 60
+                out, quarantined, steps, tried, problem, why_stopped = self._search_all(
+                    sess, job, profile, recipes, anysite, deadline)
+            detail = {"steps": steps, "queries_tried": tried}
+            if quarantined is None:
+                if problem:  # a page the tool could not get a file from: the user can open it by hand
+                    reason = problem
+                elif why_stopped:
+                    reason = f"no matching file found ({why_stopped}). Searched for: " + "; ".join(repr(q) for q in tried[:4]) + ("; ..." if len(tried) > 4 else "")
+                else:
+                    last = steps[-1] if steps else {}
+                    why = last.get("decision", {}).get("reason") or last.get("note") or "no steps"
+                    reason = f"model found no matching link: {why}"
+                st.update(jid, status="needs_review", reason=reason[:300], detail=detail)
                 return
-            if job["hint_url"]:
-                out = find_file(self._ensure_llm(), sess, job["title"], start, recipes=recipes)
-            elif anysite:  # no site limit and no start page: begin from web search results
-                out = find_file(self._ensure_llm(), sess, job["title"], start, web=True, recipes=recipes)
-            else:  # no start page: search each allowed site in turn with its own search box
-                notes = []
-                for dom in profile["domains"]:
-                    try:
-                        out = find_file(self._ensure_llm(), sess, job["title"], f"https://{dom}/", search=True, recipes=recipes)
-                    except Exception as e:  # one dead site must not stop the others
-                        out = Outcome("give_up", steps=[{"url": dom, "note": f"site failed: {str(e)[:120]}"}])
-                    notes += out.steps
-                    if out.result == "download":
-                        break
-                out.steps = notes
-            detail = {"steps": out.steps, "model_seconds": round(out.seconds, 1)}
-            if out.result != "download" or out.link is None:
-                why = out.steps[-1].get("decision", {}).get("reason") if out.steps and "decision" in out.steps[-1] \
-                    else (out.steps[-1].get("note") if out.steps else "no steps")
-                st.update(jid, status="needs_review", reason=f"model found no matching link: {why}", detail=detail)
-                return
-            st.update(jid, status="downloading", chosen_url=out.link.href, detail=detail)
-            try:
-                quarantined = sess.download(out.link, max_bytes=job["max_mb"] * 1.05e6 if job["max_mb"] else None)
-            except (DownloadAborted, NotAFile) as e:
-                st.update(jid, status="needs_review", reason=str(e)[:300], detail=detail)
-                return
-            st.update(jid, status="verifying")
+            st.update(jid, status="verifying", chosen_url=out.link.href, detail=detail)
             siblings = sess.links() if sess.page.url else []
             rec = finish(sess, title=job["title"], link=out.link, quarantined=quarantined, siblings=siblings,
                          min_mb=job["min_mb"], max_mb=job["max_mb"], override_sha256=job["sha256"], force_review=anysite)
             detail["record"] = rec
             st.update(jid, status="verified" if rec["outcome"] == "verified" else "needs_review",
                       reason=rec["reason"], file_path=rec["file"], detail=detail)
+        except DownloadAborted as e:
+            st.update(jid, status="needs_review", reason=str(e)[:300])
         finally:
             sess.close()
 
@@ -156,4 +245,3 @@ def discard(store: Store, jid: int):
         raise ValueError("only review jobs can be discarded")
     _drop_review_file(job)
     store.update(jid, status="discarded", reason=f"discarded by hand (was: {job['reason']})"[:300], file_path=None)
-

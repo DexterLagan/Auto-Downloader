@@ -90,9 +90,28 @@ If a site needs a particular search address or keeps its files in a particular p
 Later jobs for that site open the taught search address directly and rank links that look like your example file higher.
 Taught sites are listed under the form; **Forget** removes one. Teaching never widens a profile's domain list or skips verification.
 
+### How a search runs (patience and politeness)
+
+A title is not a single attempt. The program keeps trying for up to **30 minutes per title** (changeable in Settings):
+
+1. **Search words, most specific first.** It always tries the rule-based ladder: the full title, the title without filler words
+   (ROM, ISO, download, free), and the title without the platform (PS2, Windows, x64). For `The Sims 2 PS2 ROM` that is
+   `The Sims 2 PS2 ROM`, `The Sims 2 PS2`, `The Sims 2`. The model adds a few ideas of its own and, if all fail, is asked for fresh
+   words that avoid the ones already tried (up to three rounds).
+2. **Every allowed site, for each search.** If a results page does not mention the title at all, the program moves on to the next
+   words instead of letting the model guess. A site with no search box is browsed once, not once per search.
+3. **Retries.** A site that errors or times out gets a second try later. If a pick leads to a web page rather than a file, that link is
+   set aside and the search goes on elsewhere.
+4. **One at a time, with pauses.** Only one search or download runs at a time, and a **60-second pause** separates one search from the
+   next and one job from the next. Some sites allow one download per IP address and refuse the next until the first has finished;
+   this keeps the tool well inside that.
+
+If time runs out, the job goes to review and lists the words it tried. Every attempt shows in the live browser panel.
+
 ### Settings
 
-Downloads folder, largest file allowed, and how many minutes without data before a download is cancelled. Limits apply to the next
+Downloads folder, largest file allowed, how many minutes without data before a download is cancelled, how long one title may keep
+trying (default 30 minutes), and the pause between searches and jobs (default 60 seconds). Limits apply to the next
 download; a new folder applies after restarting the app. Default folder: `D:\Auto-Downloads` if you have a D: drive, otherwise
 `Downloads\Auto-Downloads`. Inside it: `quarantine\` (never opened), `library\` (verified, each file with a JSON record), `review\`.
 

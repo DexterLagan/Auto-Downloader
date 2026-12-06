@@ -55,6 +55,8 @@ class SettingsIn(BaseModel):
     downloads_root: str | None = None
     max_download_gb: float | None = None
     stall_minutes: float | None = None
+    search_minutes: float | None = None
+    pause_seconds: float | None = None
 
 
 class JobsIn(BaseModel):
@@ -85,7 +87,8 @@ def state():
     for j in jobs:  # keep the list light; details come from /api/jobs/{id}
         j["detail"] = {"model_seconds": j["detail"].get("model_seconds")}
     return {"build": BUILD, "profiles": store.profiles(), "recipes": store.recipes(), "jobs": jobs, "counts": store.counts(),
-            "worker": {"paused": worker.paused.is_set(), "current": worker.current, "last_error": worker.last_error,
+            "worker": {"paused": worker.paused.is_set(), "current": worker.current,
+                       "waiting": worker.waiting_note(), "last_error": worker.last_error,
                        "model": W.MODEL_FILE, "model_running": worker.llm is not None}}
 
 

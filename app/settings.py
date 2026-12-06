@@ -10,6 +10,8 @@ DEFAULTS = {
     "downloads_root": "",      # empty = default (D:\Auto-Downloads if there is a D: drive, else Downloads\Auto-Downloads)
     "max_download_gb": 40.0,   # a file bigger than this is cancelled
     "stall_minutes": 3.0,      # a download that receives no data for this long is cancelled
+    "search_minutes": 30.0,    # how long one title may keep searching (retries, other search words, other sites)
+    "pause_seconds": 60.0,     # wait between one search or job and the next (sites that allow one download per IP)
 }
 
 
@@ -43,13 +45,20 @@ def validate(new: dict) -> dict:
     try:
         gb = float(new.get("max_download_gb", cur["max_download_gb"]))
         minutes = float(new.get("stall_minutes", cur["stall_minutes"]))
+        search = float(new.get("search_minutes", cur["search_minutes"]))
+        pause = float(new.get("pause_seconds", cur["pause_seconds"]))
     except (TypeError, ValueError):
         raise ValueError("Limits must be numbers.")
+    if not 1 <= search <= 600:
+        raise ValueError("Search time per title must be between 1 and 600 minutes.")
+    if not 0 <= pause <= 3600:
+        raise ValueError("Pause between searches must be between 0 and 3600 seconds.")
     if not 0.1 <= gb <= 2000:
         raise ValueError("Largest download must be between 0.1 and 2000 GB.")
     if not 0.5 <= minutes <= 120:
         raise ValueError("Stall timeout must be between 0.5 and 120 minutes.")
-    return {"downloads_root": root, "max_download_gb": gb, "stall_minutes": minutes}
+    return {"downloads_root": root, "max_download_gb": gb, "stall_minutes": minutes,
+            "search_minutes": search, "pause_seconds": pause}
 
 
 def save(new: dict) -> dict:
