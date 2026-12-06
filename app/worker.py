@@ -109,13 +109,14 @@ class Worker(threading.Thread):
         st, jid, title = self.store, job["id"], job["title"]
         sites = ["*"] if anysite else profile["domains"]
         steps, tried, problem, avoid, first = [], [], "", set(), True
+        last_site, last_picked = None, False
         browse_only = set()  # sites with no search box: other search words would just browse the same pages again
         for _plan in range(MAX_PLANS):
             ladder = plan_queries(self._ensure_llm(), title, tried)
             if not ladder:
                 break
             live_log(f"search words: {' | '.join(ladder)}")
-            todo, errors = [(q, d) for q in ladder for d in sites], {}
+            todo, errors = [(q, d) for d in sites for q in ladder], {}  # finish one site before starting the next
             while todo:
                 if self.stop_flag.is_set():
                     return None, None, steps, tried, problem, "the app was stopping"
@@ -124,9 +125,14 @@ class Worker(threading.Thread):
                 q, d = todo.pop(0)
                 if d in browse_only:
                     continue
-                if not first and not self._wait(settings.load()["pause_seconds"], "pause before the next search", deadline):
+                # the full pause protects a site from back-to-back requests and from a second download before the first
+                # one is done; a plain search on a different site that picked nothing needs only a short breather
+                pause = settings.load()["pause_seconds"]
+                if d != last_site and not last_picked:
+                    pause = min(pause, 5.0)
+                if not first and not self._wait(pause, "pause before the next search", deadline):
                     return None, None, steps, tried, problem, "the search time ran out"
-                first = False
+                first, last_site, last_picked = False, d, False
                 where = "web search" if anysite else d
                 st.update(jid, status="searching", reason=f"searching {where} for {q!r}")
                 live_log(f"trying {q!r} on {where}")
@@ -143,6 +149,7 @@ class Worker(threading.Thread):
                         todo.append((q, d))
                     continue
                 steps += [{**s, "query": q} for s in out.steps]
+                last_picked = out.link is not None  # it chose a file or a page to open: a download may have been tried
                 if any("no search box" in s.get("note", "") for s in out.steps):
                     browse_only.add(d)
                 problem = problem_now or problem

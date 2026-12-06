@@ -218,12 +218,19 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
             visited.add(session.page.url)
         all_links = [l for l in session.links() if l.href not in avoid]
         if search and step == 0 and searched:  # did the results page mention the thing at all? if not, try other words instead of guessing
-            core = {t for t in toks(query or title) if t not in GATE_STOP}
+            # only the words that name the thing count: result titles rarely contain "ROM", "ISO" or the console
+            words = toks(query or title)
+            core = {t for t in words if t not in GATE_STOP | FILLER_WORDS | PLATFORM_WORDS} or {t for t in words if t not in GATE_STOP}
             need = max(1, -(-len(core) * 3 // 5))
-            if core and not any(len(core & set(toks(l.text + " " + l.filename))) >= need for l in all_links):
-                out.steps.append({"url": url, "note": f"no result on the page mentions {query!r}", "page_url": session.page.url})
-                live_log(f"no results mention {query!r}")
-                break
+            mentioned = lambda links: any(len(core & set(toks(l.text + " " + l.filename))) >= need for l in links)
+            if core and not mentioned(all_links):
+                session.page.wait_for_timeout(4000)  # script-driven result lists can arrive late: look once more
+                all_links = [l for l in session.links() if l.href not in avoid]
+                if not mentioned(all_links):
+                    out.steps.append({"url": url, "note": f"no result on the page mentions {query!r}", "page_url": session.page.url,
+                                      "links_total": len(all_links)})
+                    live_log(f"no results mention {query!r} ({len(all_links)} links on the page)")
+                    break
         shown = candidates(title, all_links, session.page.url, recipe=recipe_for(recipes, session.page.url))
         if not shown:
             out.steps.append({"url": url, "note": "no candidate links", "page_url": session.page.url,
