@@ -191,4 +191,13 @@ been installed and tried yet.
 Not done or not verified: the installer is unsigned; ClamAV detection of a real infection was not
 exercised (Windows Defender removes the test file first; the fail-closed path is proven); the ClamAV archive's Cisco signature is not
 checked; sites that need clicks, countdowns or bot checks are out of reach by design; there is no login or multi-user support.
-No licence has been chosen yet, so all rights are reserved by default.
+
+## Which version am I running?
+
+The window title bar shows it: `Auto-Downloader v0.1.1`. Compare it with the number on the
+[Releases page](https://github.com/DexterLagan/Auto-Downloader/releases/latest). The page also shows a build stamp (date and time of the code).
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). The program downloads other software on first run, each under its own terms: llama.cpp
+(MIT), the Gemma 4 model (Google's Gemma terms), ClamAV (GPL v2) and Chromium via Playwright. None of them is bundled in the installer.

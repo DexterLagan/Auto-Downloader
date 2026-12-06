@@ -201,6 +201,10 @@ fn main() {
         }))
         .setup(|app| {
             app.manage(Backend { child: Mutex::new(None), job: make_job() });
+            // the title bar shows the installed version, so it is always clear which release is running
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.set_title(&format!("Auto-Downloader v{}", app.package_info().version));
+            }
             BOOTING.store(true, Ordering::SeqCst);
             let handle = app.handle().clone();
             std::thread::spawn(move || boot(handle));
