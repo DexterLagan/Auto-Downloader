@@ -28,7 +28,11 @@ LINK_JS = """() => {
     root.querySelectorAll('*').forEach(e => { if (e.shadowRoot) walk(e.shadowRoot); });
   };
   walk(document);
-  return found.map(a => ({text: (a.innerText || a.title || '').trim().slice(0, 120), href: a.href}));
+  return found.map(a => {
+    const tr = a.closest('tr');  // result tables list the console, region and size in other cells of the same row
+    return {text: (a.innerText || a.title || '').trim().slice(0, 120), href: a.href,
+            ctx: tr ? tr.innerText.replace(/\\s+/g, ' ').trim().slice(0, 100) : ''};
+  });
 }"""
 
 # Sites whose search box is hidden behind menus or scripts: open their results page directly.
@@ -44,6 +48,7 @@ class Link:
     n: int
     text: str
     href: str
+    ctx: str = ""   # the rest of the table row this link sits in (console, region, size), when there is one
 
     @property
     def filename(self) -> str:
@@ -286,7 +291,7 @@ class Session:
             if href in seen or not self.allow.check(href)[0] or href == self.page.url:
                 continue
             seen.add(href)
-            out.append(Link(len(out) + 1, item["text"], href))
+            out.append(Link(len(out) + 1, item["text"], href, item.get("ctx", "")))
         return out  # callers trim to config.MAX_PAGE_LINKS when building a prompt
 
     def fetch_text(self, url: str, limit=200_000) -> str | None:

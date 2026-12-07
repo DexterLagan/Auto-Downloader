@@ -74,7 +74,7 @@ def candidates(title: str, links: list[Link], page_url: str = "", limit=config.M
         if path.endswith("/") or "." not in name or name.endswith(tuple(config.ALLOWED_EXTENSIONS)):
             out.append(l)
     def rank(l):
-        have = set(toks(l.filename + " " + l.text))
+        have = set(toks(l.filename + " " + l.text + " " + l.ctx))
         taught = 2 if looks_like_taught_file(recipe, l.href) else 0  # files shaped like the one the user showed us
         return (-len(want & have) - taught, version_key(l.filename) if unversioned else ())
     out = sorted(out, key=rank)[:limit]   # stable: ties keep page order
@@ -83,6 +83,7 @@ def candidates(title: str, links: list[Link], page_url: str = "", limit=config.M
 
 def build_user_prompt(title: str, page_url: str, shown: list[Link], notes: str = "") -> str:
     lines = [f"{i}. {l.text[:70] or l.filename}" + ("" if l.text[:70] == l.filename else f"  [{l.filename or l.href.rsplit('/',2)[-2] + '/'}]")
+             + (f"  | row: {l.ctx[:90]}" if l.ctx and l.ctx != l.text else "")
              for i, l in enumerate(shown, 1)]
     return (f"Requested title: {title}\nCurrent page: {page_url}\n{notes}\nLinks:\n" + "\n".join(lines) +
             f"\n\nChoose an action and link number (1-{len(shown)}, or 0 for give_up).")
@@ -127,13 +128,16 @@ QUERIES_SCHEMA = {"type": "object", "additionalProperties": False, "required": [
                                              "items": {"type": "string", "maxLength": 60}}}}
 
 
-def base_queries(title: str) -> list[str]:
-    """The rule-based ladder: full title, without filler words, without the platform. Always tried, whatever the model says."""
+def base_queries(title: str, site_search: bool = False) -> list[str]:
+    """The rule-based ladder: full title, without filler words, without the platform. Always tried, whatever the model says.
+    A site's own search matches game names only, and the console is a separate column ("Sims 2 Pets Xbox" finds nothing on
+    vimm.net), so for site searches the platform-free words come first; the model then picks the right console from the row."""
     strip = lambda w: w.lower().strip(",.:;()[]")
     nofill = [w for w in title.split() if strip(w) not in FILLER_WORDS]
     noplat = [w for w in nofill if strip(w) not in PLATFORM_WORDS]
+    order = (" ".join(noplat), " ".join(nofill), title.strip()) if site_search else (title.strip(), " ".join(nofill), " ".join(noplat))
     out = []
-    for q in (title.strip(), " ".join(nofill), " ".join(noplat)):
+    for q in order:
         if not any(len(t) >= 3 and t.isalpha() for t in toks(q)):
             continue  # nothing searchable is left (just a number, say)
         if q and q.lower() not in {x.lower() for x in out}:
@@ -141,10 +145,10 @@ def base_queries(title: str) -> list[str]:
     return out
 
 
-def plan_queries(llm, title: str, tried=()) -> list[str]:
+def plan_queries(llm, title: str, tried=(), site_search: bool = False) -> list[str]:
     """Search words to try, most specific first: the rule-based ladder plus the model's own ideas, minus what failed already."""
     seen = {q.lower() for q in tried}
-    ladder = [] if tried else base_queries(title)  # the first plan starts with the rule-based ladder
+    ladder = [] if tried else base_queries(title, site_search)  # the first plan starts with the rule-based ladder
     try:
         note = f"Title: {title}" + (f"\nAlready tried, found nothing: {'; '.join(tried)}" if tried else "")
         extra = llm.chat_json(QUERIES_SYSTEM, note, QUERIES_SCHEMA, max_tokens=150)["json"]["queries"]
@@ -222,7 +226,7 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
             words = toks(query or title)
             core = {t for t in words if t not in GATE_STOP | FILLER_WORDS | PLATFORM_WORDS} or {t for t in words if t not in GATE_STOP}
             need = max(1, -(-len(core) * 3 // 5))
-            mentioned = lambda links: any(len(core & set(toks(l.text + " " + l.filename))) >= need for l in links)
+            mentioned = lambda links: any(len(core & set(toks(l.text + " " + l.filename + " " + l.ctx))) >= need for l in links)
             if core and not mentioned(all_links):
                 session.page.wait_for_timeout(4000)  # script-driven result lists can arrive late: look once more
                 all_links = [l for l in session.links() if l.href not in avoid]
@@ -245,8 +249,10 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
         rec = {"url": url, "shown": len(shown), "decision": d, "seconds": round(r["seconds"], 1)}
         n = d["link"]
         if d["action"] == "give_up" or not (1 <= n <= len(shown)):
+            rec["top_links"] = [l.text[:70] or l.filename for l in shown[:8]]  # what it was looking at, for the review detail
             out.steps.append(rec)
-            live_log(f"model: gave up ({d['reason'][:80]})")
+            live_log(f"model: gave up ({d['reason'][:80]}) after seeing {len(shown)} of {len(all_links)} links; best: "
+                     + " | ".join((l.text[:40] or l.filename) for l in shown[:3]))
             break
         pick = shown[n - 1]
         rec["picked"] = pick.href

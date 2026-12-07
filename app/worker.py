@@ -112,7 +112,7 @@ class Worker(threading.Thread):
         last_site, last_picked = None, False
         browse_only = set()  # sites with no search box: other search words would just browse the same pages again
         for _plan in range(MAX_PLANS):
-            ladder = plan_queries(self._ensure_llm(), title, tried)
+            ladder = plan_queries(self._ensure_llm(), title, tried, site_search=not anysite)
             if not ladder:
                 break
             live_log(f"search words: {' | '.join(ladder)}")

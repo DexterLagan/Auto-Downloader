@@ -194,7 +194,7 @@ checked; sites that need clicks, countdowns or bot checks are out of reach by de
 
 ## Which version am I running?
 
-The window title bar shows it: `Auto-Downloader v0.1.1`. Compare it with the number on the
+The window title bar shows it: `Auto-Downloader v0.1.2`. Compare it with the number on the
 [Releases page](https://github.com/DexterLagan/Auto-Downloader/releases/latest). The page also shows a build stamp (date and time of the code).
 
 ## License
