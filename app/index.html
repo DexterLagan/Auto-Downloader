@@ -96,12 +96,12 @@
   </section>
 
   <section>
-    <h2>Review queue <span class="mut small" id="reviewCount"></span></h2>
+    <h2>Review queue <span class="mut small" id="reviewCount"></span> <span id="reviewTools"></span></h2>
     <div class="scroll"><table><thead><tr><th>Title</th><th>Why it needs review</th><th>File / link</th><th></th></tr></thead><tbody id="review"></tbody></table></div>
   </section>
 
   <section>
-    <h2>All jobs</h2>
+    <h2>All jobs <span id="jobTools"></span></h2>
     <div class="scroll"><table><thead><tr><th>#</th><th>Title</th><th>Profile</th><th>Status</th><th>Reason / result</th></tr></thead><tbody id="jobs"></tbody></table></div>
   </section>
 </main>
@@ -121,7 +121,7 @@ let state = null;
 
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v); }
+  for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v === false || v == null) continue; else e.setAttribute(k, v); }
   for (const k of kids) e.append(k);
   return e;
 }
@@ -166,6 +166,18 @@ function render() {
 
   const review = s.jobs.filter(j => j.status === 'needs_review');
   $('reviewCount').textContent = review.length ? `(${review.length})` : '';
+  $('reviewTools').replaceChildren(...(review.length ? [el('button', { class: 'danger small', onclick: () =>
+    confirm(`Discard all ${review.length} jobs in the review queue and delete their files?`) &&
+    act(async () => { const r = await api('POST', '/api/review/discard-all'); say(`Discarded ${r.discarded} jobs.`); }) }, 'Discard all')] : []));
+  const waiting = s.jobs.filter(j => j.status === 'queued');
+  const gone = s.jobs.filter(j => j.status === 'discarded');
+  $('jobTools').replaceChildren(
+    el('button', { class: 'small', disabled: !waiting.length, onclick: () =>
+      confirm(`Remove all ${waiting.length} waiting jobs from the queue? A job already running is not stopped.`) &&
+      act(async () => { const r = await api('POST', '/api/queue/clear'); say(`Removed ${r.cleared} jobs from the queue.`); }) }, 'Clear queue'),
+    el('button', { class: 'small', disabled: !gone.length, onclick: () =>
+      confirm(`Remove the ${gone.length} discarded jobs from this list?`) &&
+      act(async () => { const r = await api('POST', '/api/jobs/clear-discarded'); say(`Removed ${r.removed} discarded jobs from the list.`); }) }, 'Clear discarded'));
   $('review').replaceChildren(...(review.length ? review.map(j => el('tr', {},
     el('td', {}, j.title), el('td', { class: 'small' }, j.reason || ''),
     el('td', { class: 'small url' }, j.file_path || '', j.file_path && j.chosen_url ? el('br') : '', j.chosen_url || ''),

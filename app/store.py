@@ -201,6 +201,12 @@ class Store:
         d["detail"] = json.loads(d["detail"] or "{}")
         return d
 
+    def delete_discarded(self) -> int:
+        """Remove discarded jobs from the list (their files were already deleted when they were discarded)."""
+        n = self._q("SELECT COUNT(*) AS n FROM jobs WHERE status='discarded'").fetchone()["n"]
+        self._q("DELETE FROM jobs WHERE status='discarded'", commit=True)
+        return n
+
     def next_queued(self):
         r = self._q("SELECT id FROM jobs WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
         return self.job(r["id"]) if r else None

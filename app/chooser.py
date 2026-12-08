@@ -104,6 +104,7 @@ class Outcome:
     seconds: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    page_dest: bool = False          # the link is the item's own page (the file hides behind a button), not a file
 
 
 QUERY_SYSTEM = ("Turn a download request into a short search-box query: the product or game name and edition only. "
@@ -126,6 +127,12 @@ QUERIES_SYSTEM = (
 QUERIES_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["queries"],
                   "properties": {"queries": {"type": "array", "minItems": 1, "maxItems": 5,
                                              "items": {"type": "string", "maxLength": 60}}}}
+
+
+def core_words(query: str) -> frozenset:
+    """The words of a query that name the thing (no stopwords, filler or platform words)."""
+    words = toks(query)
+    return frozenset({t for t in words if t not in GATE_STOP | FILLER_WORDS | PLATFORM_WORDS} or {t for t in words if t not in GATE_STOP})
 
 
 def base_queries(title: str, site_search: bool = False) -> list[str]:
@@ -169,6 +176,7 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
     search=True: the start page is a site's home page, so type a short query from the title into the site's own
     search box first and work from the results page. web=True: no site is given, so start from web search results."""
     out, visited, searched = Outcome("give_up"), set(), False
+    converted = None   # the model said "download" for a link with no file extension: an item page we opened to look for the file
     url = start_url
     for step in range(max_steps):
         if url in visited:
@@ -223,8 +231,7 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
         all_links = [l for l in session.links() if l.href not in avoid]
         if search and step == 0 and searched:  # did the results page mention the thing at all? if not, try other words instead of guessing
             # only the words that name the thing count: result titles rarely contain "ROM", "ISO" or the console
-            words = toks(query or title)
-            core = {t for t in words if t not in GATE_STOP | FILLER_WORDS | PLATFORM_WORDS} or {t for t in words if t not in GATE_STOP}
+            core = core_words(query or title)
             need = max(1, -(-len(core) * 3 // 5))
             mentioned = lambda links: any(len(core & set(toks(l.text + " " + l.filename + " " + l.ctx))) >= need for l in links)
             if core and not mentioned(all_links):
@@ -235,6 +242,13 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
                                       "links_total": len(all_links)})
                     live_log(f"no results mention {query!r} ({len(all_links)} links on the page)")
                     break
+        if converted is not None and not any(l.filename.lower().endswith(tuple(config.ALLOWED_EXTENSIONS)) for l in all_links):
+            # the model chose this item and its page has no file link: the download is a button or form, which we do not click.
+            # Stop here instead of wandering through the site's menus; the caller sends this page to review.
+            out.result, out.link, out.page_dest = "download", converted, True
+            out.steps.append({"url": url, "note": "item page has no file link (download is a button or form)", "page_url": session.page.url})
+            live_log(f"arrived at the item page {session.page.url}: its download is a button, not a link")
+            break
         shown = candidates(title, all_links, session.page.url, recipe=recipe_for(recipes, session.page.url))
         if not shown:
             out.steps.append({"url": url, "note": "no candidate links", "page_url": session.page.url,
@@ -260,9 +274,12 @@ def find_file(llm, session: Session, title: str, start_url: str, max_steps=4, se
         live_log(f"model: {d['action']} -> {pick.text[:60] or pick.filename} ({d['reason'][:60]})")
         if d["action"] == "download" and step < max_steps - 1 and not pick.filename.lower().endswith(tuple(config.ALLOWED_EXTENSIONS)):
             d["action"] = "open"  # no file extension: probably a game/product page; look for the real file link on it
+            converted = pick
             rec["note"] = "download pick has no file extension: opening it as a page first"
         if d["action"] == "download":
             out.result, out.link = "download", pick
             break
+        if d["action"] == "open" and pick is not converted:
+            converted = None  # an ordinary 'open' of a folder or menu: not an item page
         url = pick.href  # 'open': allowlist is checked again inside session.open
     return out

@@ -79,6 +79,10 @@ Open **Show browser** to follow along. In the review queue you can **Accept** (m
 (deletes the file). Review reasons are plain: no checksum published, hash mismatch, title looks different, virus scan failed, or
 "opened a web page, not a file".
 
+To tidy up: **Discard all** (next to *Review queue*) discards every job waiting for review and deletes their files; **Clear queue**
+(next to *All jobs*) removes jobs that have not started yet (a job already running is not stopped); **Clear discarded** removes the
+discarded jobs from the list. Verified jobs are never touched by these buttons. Each asks for confirmation first.
+
 ### 4. Teach it a site
 
 If a site needs a particular search address or keeps its files in a particular place, show it once:
@@ -94,12 +98,17 @@ Taught sites are listed under the form; **Forget** removes one. Teaching never w
 
 A title is not a single attempt. The program keeps trying for up to **30 minutes per title** (changeable in Settings):
 
-1. **Search words, most specific first.** It always tries the rule-based ladder: the full title, the title without filler words
-   (ROM, ISO, download, free), and the title without the platform (PS2, Windows, x64). For `The Sims 2 PS2 ROM` that is
-   `The Sims 2 PS2 ROM`, `The Sims 2 PS2`, `The Sims 2`. The model adds a few ideas of its own and, if all fail, is asked for fresh
-   words that avoid the ones already tried (up to three rounds).
-2. **Every allowed site, for each search.** If a results page does not mention the title at all, the program moves on to the next
-   words instead of letting the model guess. A site with no search box is browsed once, not once per search.
+1. **Search words, from a rule-based ladder.** The full title, the title without filler words (ROM, ISO, download, free), and the
+   title without the platform (PS2, Xbox, Windows, x64). For a site's own search the platform-free words go **first**: site searches
+   match names only, and the console is a separate column (`Sims 2 Xbox` finds nothing on vimm.net, `Sims 2` finds every console).
+   The model then picks the right console from the result's table row, which it is shown. For *Any site* web search the full title
+   goes first. The model adds a few ideas of its own and, if all fail, is asked for fresh words that avoid the ones already tried
+   (up to three rounds).
+2. **One site at a time.** If a results page does not mention the title at all, the program moves on to the next words instead of
+   letting the model guess. A site with no search box is browsed once, and once a site has given real results for a name, other
+   variants of the same name are not searched there again.
+   When the model picks an item whose own page has no file link (the download is a button or form), the search stops there and
+   the job goes to review with that page's address, instead of wandering through the site's menus.
 3. **Retries.** A site that errors or times out gets a second try later. If a pick leads to a web page rather than a file, that link is
    set aside and the search goes on elsewhere.
 4. **One at a time, with pauses.** Only one search or download runs at a time, and a **60-second pause** separates one search from the
@@ -185,8 +194,9 @@ Measured on the target machine: Gemma 4 E4B reads about 110-130 tokens/s and wri
 Working end to end: installer and first-run setup, profiles (create, edit, delete), any-site web search, on-site search, taught sites,
 live browser view, verification, review queue, watchdog and settings.
 
-The release workflow has run once successfully (tag `v0.1.0`, draft release with installer and checksum); the installer it built has not
-been installed and tried yet.
+The release workflow builds the installer on GitHub (tags `v0.1.0` to `v0.1.3` so far), and the installer it built for `v0.1.2` has
+been installed and run. Searching hard, ad-heavy ROM sites is still a work in progress: the tool now finds the right item page on
+sites such as vimm.net, but the final download button there is for you to press.
 
 Not done or not verified: the installer is unsigned; ClamAV detection of a real infection was not
 exercised (Windows Defender removes the test file first; the fail-closed path is proven); the ClamAV archive's Cisco signature is not
@@ -194,7 +204,7 @@ checked; sites that need clicks, countdowns or bot checks are out of reach by de
 
 ## Which version am I running?
 
-The window title bar shows it: `Auto-Downloader v0.1.2`. Compare it with the number on the
+The window title bar shows it: `Auto-Downloader v0.1.3`. Compare it with the number on the
 [Releases page](https://github.com/DexterLagan/Auto-Downloader/releases/latest). The page also shows a build stamp (date and time of the code).
 
 ## License

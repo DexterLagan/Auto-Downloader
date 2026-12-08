@@ -200,6 +200,21 @@ def add_jobs(j: JobsIn):
     return {"added": _wrap(store.add_jobs, j.profile_id, j.text)}
 
 
+@app.post("/api/queue/clear")
+def clear_queue():
+    return {"cleared": _wrap(W.clear_queue, store)}
+
+
+@app.post("/api/jobs/clear-discarded")
+def clear_discarded():
+    return {"removed": _wrap(store.delete_discarded)}
+
+
+@app.post("/api/review/discard-all")
+def discard_all_review():
+    return {"discarded": _wrap(W.discard_all_review, store)}
+
+
 @app.post("/api/jobs/{jid}/{action}")
 def job_action(jid: int, action: str):
     fn = {"accept": W.accept, "retry": W.retry, "discard": W.discard}.get(action)

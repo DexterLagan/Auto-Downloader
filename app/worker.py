@@ -12,7 +12,7 @@ import traceback
 from pathlib import Path
 
 from . import config, settings
-from .chooser import find_file, plan_queries
+from .chooser import core_words, find_file, plan_queries
 from .fetcher import DownloadAborted, NotAFile, Session, finish, live_log
 from .llm import LlamaServer
 from .store import Store
@@ -100,7 +100,8 @@ class Worker(threading.Thread):
             return out, sess.download(out.link, max_bytes=job["max_mb"] * 1.05e6 if job["max_mb"] else None), ""
         except NotAFile as e:
             avoid.add(out.link.href)
-            self.store.update(job["id"], status="searching", chosen_url=None)
+            if not out.page_dest:
+                self.store.update(job["id"], status="searching", chosen_url=None)
             return out, None, str(e)[:300]
 
     def _search_all(self, sess, job, profile, recipes, anysite, deadline):
@@ -111,6 +112,7 @@ class Worker(threading.Thread):
         steps, tried, problem, avoid, first = [], [], "", set(), True
         last_site, last_picked = None, False
         browse_only = set()  # sites with no search box: other search words would just browse the same pages again
+        done_cores = {}      # per site: the name-words already searched with real results; same words again = same results
         for _plan in range(MAX_PLANS):
             ladder = plan_queries(self._ensure_llm(), title, tried, site_search=not anysite)
             if not ladder:
@@ -123,8 +125,8 @@ class Worker(threading.Thread):
                 if time.time() >= deadline:
                     return None, None, steps, tried, problem, "the search time ran out"
                 q, d = todo.pop(0)
-                if d in browse_only:
-                    continue
+                if d in browse_only or core_words(q) in done_cores.get(d, ()):
+                    continue  # "The Sims 2 Xbox" after "The Sims 2" gives a site search the same results (or none)
                 # the full pause protects a site from back-to-back requests and from a second download before the first
                 # one is done; a plain search on a different site that picked nothing needs only a short breather
                 pause = settings.load()["pause_seconds"]
@@ -153,6 +155,10 @@ class Worker(threading.Thread):
                 if any("no search box" in s.get("note", "") for s in out.steps):
                     browse_only.add(d)
                 problem = problem_now or problem
+                if not anysite and not any("no result on the page mentions" in s.get("note", "") for s in out.steps):
+                    done_cores.setdefault(d, set()).add(core_words(q))
+                if out.page_dest and problem_now:  # the model found the item's own page; the file is behind a button
+                    return out, None, steps, tried, problem_now, ""
                 if quarantined:
                     return out, quarantined, steps, tried, problem, ""
             tried += ladder
@@ -244,6 +250,24 @@ def retry(store: Store, jid: int):
         raise ValueError("only review or discarded jobs can be retried")
     _drop_review_file(job)
     store.update(jid, status="queued", reason="retry", file_path=None, chosen_url=None)
+
+
+def clear_queue(store: Store) -> int:
+    """Drop every job that has not started yet. A job already being worked on is left alone."""
+    n = 0
+    for j in store.jobs("queued"):
+        store.update(j["id"], status="discarded", reason="removed from the queue by hand")
+        n += 1
+    return n
+
+
+def discard_all_review(store: Store) -> int:
+    """Discard every job waiting in the review queue (deleting their files)."""
+    n = 0
+    for j in store.jobs("needs_review"):
+        discard(store, j["id"])
+        n += 1
+    return n
 
 
 def discard(store: Store, jid: int):
