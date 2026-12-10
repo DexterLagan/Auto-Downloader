@@ -4,6 +4,7 @@ the list, and the user's button turns the ticked entries into ordinary jobs."""
 import csv
 import io
 import json
+import re
 import threading
 import time
 import traceback
@@ -26,11 +27,17 @@ SYSTEM = (
     "'search' = web search for 'query'; 'open' = open numbered link 'link' from the links shown; 'read' = read the text of "
     "the current page; 'add' = add to the list the numbered link 'link' (or the current page when link is 0) with a short "
     "'name' and a one-line 'note' saying why it is useful; 'remove' = remove list entry number 'item'; "
+    "'add_title' = add an entry with only a 'name' (the exact title the user wants) and no address: the tool will search for it "
+    "by name later; "
     "'reply' = say 'text' to the user and wait for their answer. "
     "You can only add links you have been shown or the current page; never invent addresses. "
     "Work efficiently. After a search the results are listed as numbered links with a short description: do not search "
     "again for something you already have results for. Add a good result straight away with 'add' (official sites, project "
-    "homepages, GitHub releases, download pages), or 'open' one to look inside first. Use at most three searches per message. "
+    "homepages, GitHub releases, download pages), or 'open' one to look inside first. "
+    "When the user wants one specific file, game, album or title (not a kind of tool), a site's home page or general library "
+    "is NOT a good entry: open a result and look for the page of that exact item and add that page. If you cannot find it "
+    "within a few steps, use 'add_title' with the exact title instead of adding a general site. "
+    "Use at most three searches per message. "
     "Avoid duplicates. When the list looks good (often 5 to 15 entries) or you need the user's guidance, use 'reply' with a "
     "short summary and ask what to change. As soon as the user's latest request is done, finish with 'reply': do not "
     "keep acting. If the request names no subject, platform or kind of tool (for example 'I need some good tools'), do NOT "
@@ -40,7 +47,7 @@ SYSTEM = (
 
 SCHEMA = {"type": "object", "additionalProperties": False,
           "required": ["action", "text", "query", "link", "item", "name", "note"],
-          "properties": {"action": {"enum": ["search", "open", "read", "add", "remove", "reply"]},
+          "properties": {"action": {"enum": ["search", "open", "read", "add", "add_title", "remove", "reply"]},
                          "text": {"type": "string", "maxLength": 700}, "query": {"type": "string", "maxLength": 100},
                          "link": {"type": "integer", "minimum": 0, "maximum": 99},
                          "item": {"type": "integer", "minimum": 0, "maximum": 999},
@@ -87,11 +94,13 @@ class Research:
             self.messages.append({"role": role, "text": text, "t": time.time()})
             self._save()
 
-    def reset(self):
+    def reset(self, chat_only: bool = False):
         if self.busy:
             raise ValueError("Wait for the assistant to finish, or press Stop.")
         with self.lock:
-            self.messages, self.items, self.next_id = [], [], 1
+            self.messages = []
+            if not chat_only:
+                self.items, self.next_id = [], 1
             self._save()
 
     # --- the list -----------------------------------------------------------------------------------
@@ -275,8 +284,14 @@ class Research:
                     self._status(f"opening {target.href[:70]}")
                     try:
                         sess.open(target.href)
-                        links, page_text = self._page_links(sess), ""
-                        steps.append(f"opened {sess.page.title()[:60]!r}: {len(links)} links")
+                        before, links, page_text = links, self._page_links(sess), ""
+                        ttl = sess.page.title()[:60]
+                        if re.search(r"just a moment|attention required|access denied|are you a robot|captcha|verify you are human", ttl, re.I):
+                            links = before  # back to the previous results
+                            steps.append(f"opened {ttl!r}: a bot check blocks this site; try another site, or if the user wants one specific "
+                                         "title use add_title with its exact name")
+                        else:
+                            steps.append(f"opened {ttl!r}: {len(links)} links")
                         self._say("step", f"opened {sess.page.title()[:70] or target.href}")
                     except Exception as e:
                         steps.append(f"could not open link {d['link']}: {str(e)[:100]}")
@@ -285,6 +300,13 @@ class Research:
                     self._status("reading the page")
                     page_text = " ".join(sess.page.inner_text("body", timeout=10_000).split())[:1800]
                     steps.append(f"read the page ({len(page_text)} characters shown)")
+                elif act == "add_title":
+                    try:
+                        it = self.add_item(d["name"], "", d["note"] or "No page found yet; it will be searched for by name.")
+                        steps.append(f"added {it['name']!r} by title (no address)")
+                        self._say("step", f"added to the list by title: {it['name']}")
+                    except ValueError as e:
+                        steps.append(f"add refused: {e}")
                 elif act == "add":
                     if d["link"] == 0:
                         if not sess:
@@ -296,7 +318,7 @@ class Research:
                     else:
                         steps.append("add: no such link number")
                         continue
-                    if "bing.com" in (urlparse(url).hostname or ""):
+                    if any(s in (urlparse(url).hostname or "") for s in ("bing.com", "search.brave.com", "duckduckgo.com", "google.com")):
                         steps.append("add: that is the search page itself; open a result first")
                         continue
                     try:

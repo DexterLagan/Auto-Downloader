@@ -228,7 +228,7 @@ Measured on the target machine: Gemma 4 E4B reads about 110-130 tokens/s and wri
 Working end to end: installer and first-run setup, profiles (create, edit, delete), any-site web search, on-site search, taught sites,
 live browser view, verification, review queue, watchdog and settings.
 
-The release workflow builds the installer on GitHub (tags `v0.1.0` to `v0.2.0` so far), and the installer it built for `v0.1.2` has
+The release workflow builds the installer on GitHub (tags `v0.1.0` to `v0.2.1` so far), and the installer it built for `v0.1.2` has
 been installed and run. Searching hard, ad-heavy ROM sites is still a work in progress: the tool now finds the right item page on
 sites such as vimm.net, but the final download button there is for you to press.
 
@@ -238,7 +238,7 @@ checked; sites that need clicks, countdowns or bot checks are out of reach by de
 
 ## Which version am I running?
 
-The window title bar shows it: `Auto-Downloader v0.2.0`. Compare it with the number on the
+The window title bar shows it: `Auto-Downloader v0.2.1`. Compare it with the number on the
 [Releases page](https://github.com/DexterLagan/Auto-Downloader/releases/latest). The page also shows a build stamp (date and time of the code).
 
 ## License

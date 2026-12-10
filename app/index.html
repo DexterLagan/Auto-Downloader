@@ -43,7 +43,7 @@
   #toast.bad { border-color:var(--bad); color:var(--bad); } #toast[hidden] { display:none; }
   .ok { color:var(--ok); }
   body.resizing { user-select:none; cursor:col-resize; } body.resizing img { pointer-events:none; }
-  #live img { width:100%; max-height:66vh; object-fit:contain; border:1px solid var(--line); border-radius:6px; background:var(--bg); display:block; min-height:160px; }
+  #live img { width:100%; max-height:66vh; object-fit:contain; border:1px solid var(--line); border-radius:6px; background:#000; display:block; min-height:160px; }
   #live .u { word-break:break-all; margin:6px 0 2px; } #livelog { max-height:180px; overflow:auto; font:12px/1.4 ui-monospace, Consolas, monospace; margin-top:6px; white-space:pre-wrap; }
   @media (max-width:1000px) { #layout { flex-direction:column; } #chatcol { position:static; width:100%; max-width:none; height:auto; padding-right:16px; } #chatcol #chat { flex:none; max-height:300px; } #grip { display:none; } #layout main { padding-left:16px; width:100%; } }
   .url { word-break:break-all; } #msg { min-height:20px; } .err { color:var(--bad); }
@@ -73,6 +73,7 @@
     </div>
     <div class="row" style="margin-top:6px;align-items:center">
       <button id="rall" class="small">Select all</button><button id="rnone" class="small">Select none</button>
+      <button class="small" id="rclearchat" title="Forget the conversation, keep the list">Clear chat</button>
       <button class="danger small" id="rreset">New project</button>
       <span style="flex:1"></span>
       <button class="primary" id="rlaunch">Queue the ticked entries</button>
@@ -88,7 +89,8 @@
 
   <section id="live">
     <h2>Live browser <span class="small mut">(what the model is looking at, and what it decided)</span></h2>
-    <img id="liveimg" alt="Nothing loaded yet. The page the model is looking at appears here while it works.">
+    <img id="liveimg" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+         onerror="if (!this.src.startsWith('data:')) this.src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'">
     <div class="u small" id="liveurl"></div>
     <div class="small mut" id="livemeta"></div>
     <div id="livelog" class="mut"></div>
@@ -402,7 +404,8 @@ $('chatstop').onclick = () => ract(() => api('POST', '/api/research/stop'));
 $('newadd').onclick = () => ract(async () => { await api('POST', '/api/research/items', { name: $('newname').value, url: $('newurl').value }); $('newname').value = ''; $('newurl').value = ''; });
 $('rall').onclick = () => ract(() => api('POST', '/api/research/select/all'));
 $('rnone').onclick = () => ract(() => api('POST', '/api/research/select/none'));
-$('rreset').onclick = () => confirm('Clear the conversation and the list?') && ract(() => api('POST', '/api/research/reset'));
+$('rclearchat').onclick = () => confirm('Clear the conversation? The list is kept.') && ract(() => api('POST', '/api/research/reset?chat_only=true'));
+$('rreset').onclick =() => confirm('Clear the conversation and the list?') && ract(() => api('POST', '/api/research/reset'));
 $('rlaunch').onclick = () => ract(async () => { const r = await api('POST', '/api/research/launch'); say(`Queued ${r.queued} job(s). Watch them under All jobs.`); await load(); });
 
 loadSettings(); load(); loadResearch(); if (!STATIC_PREVIEW) { setInterval(load, 3000); setInterval(pollLive, 1500); pollLive(); }

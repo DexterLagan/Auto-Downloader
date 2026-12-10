@@ -256,8 +256,8 @@ def research_stop():
 
 
 @app.post("/api/research/reset")
-def research_reset():
-    _wrap(research.reset)
+def research_reset(chat_only: bool = False):
+    _wrap(lambda: research.reset(chat_only))
     return {"ok": True}
 
 
