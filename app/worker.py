@@ -14,7 +14,7 @@ from pathlib import Path
 from . import config, settings
 from .chooser import core_words, find_file, plan_queries
 from .fetcher import DownloadAborted, NotAFile, Session, finish, live_log
-from .llm import LlamaServer
+from .llm import LlamaServer, OpenRouterClient
 from .store import Store
 
 MODEL_FILE = os.environ.get("AUTODL_MODEL", "gemma-4-E4B-it-Q4_K_M.gguf")
@@ -28,7 +28,9 @@ class Worker(threading.Thread):
         self.store = store
         self.paused = threading.Event()
         self.stop_flag = threading.Event()
-        self.llm: LlamaServer | None = None
+        self.llm: LlamaServer | OpenRouterClient | None = None
+        self.llm_kind: tuple | None = None
+        self.llm_lock = threading.Lock()
         self.current: int | None = None
         self.last_error = ""
         self.cooldown_until = 0.0       # no new job starts before this time
@@ -39,10 +41,21 @@ class Worker(threading.Thread):
         left = self.wait_until - time.time()
         return {"why": self.wait_why, "seconds": round(left)} if left > 0 else None
 
+    def model_label(self) -> tuple[str, bool]:
+        """(what the page shows as the model, whether it runs on this PC)."""
+        cfg = settings.load()
+        return (f"OpenRouter: {cfg['openrouter_model']}", False) if cfg["llm_provider"] == "openrouter" else (MODEL_FILE, True)
+
     def _ensure_llm(self):
-        if self.llm is None:
-            self.llm = LlamaServer(MODEL_FILE).start()
-        return self.llm
+        with self.llm_lock:  # the research chat and the worker may both ask at once
+            cfg = settings.load()
+            want = ("openrouter", cfg["openrouter_model"]) if cfg["llm_provider"] == "openrouter" else ("local", MODEL_FILE)
+            if self.llm is not None and self.llm_kind != want:  # the setting changed: drop the old model, load the new one
+                self._stop_llm()
+            if self.llm is None:
+                self.llm = (OpenRouterClient(want[1]) if want[0] == "openrouter" else LlamaServer(MODEL_FILE)).start()
+                self.llm_kind = want
+            return self.llm
 
     def _stop_llm(self):
         if self.llm:

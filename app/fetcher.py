@@ -35,6 +35,8 @@ LINK_JS = """() => {
   });
 }"""
 
+BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
 # Sites whose search box is hidden behind menus or scripts: open their results page directly.
 SEARCH_URLS = {"archive.org": "https://archive.org/search?query={q}",
                "vimm.net": "https://vimm.net/vault/?p=list&q={q}"}
@@ -260,14 +262,52 @@ class Session:
                 continue
         return False
 
+    def brave_results(self, query: str, limit=15) -> list[Link]:
+        """Brave Search results (real target addresses, no redirect links). Empty if Brave refuses or its page has changed."""
+        self.page.set_extra_http_headers({"User-Agent": BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"})
+        url = "https://search.brave.com/search?q=" + quote(query) + "&source=web"
+        if not self.allow.check(url)[0]:
+            return []
+        resp = self.page.goto(url, wait_until="load", timeout=30_000)  # no retries: if Brave says no, Bing is the fallback
+        if resp is not None and resp.status >= 400:
+            return []
+        self.page.wait_for_selector("div.snippet[data-pos]", state="attached", timeout=8_000)
+        self.snap()
+        rows = self.page.evaluate("""() => [...document.querySelectorAll('div.snippet[data-pos] a[href^="http"]')].map(a => {
+            if (/(^|\\.)brave\\.com$/.test(a.hostname)) return null;
+            const box = a.closest('div.snippet') || a.parentElement;
+            const t = ((a.querySelector('.title, [class*=title]') || a).textContent || '').split('\\n').map(x => x.trim()).find(x => x.length > 3) || '';
+            const d = ((box.querySelector('.description') || {}).textContent || '').replace(/\\s+/g, ' ').trim();
+            return [a.href, t.slice(0, 80), d.slice(0, 140)]; }).filter(Boolean)""")
+        out, seen = [], set()
+        for u, title, snippet in rows:
+            u = u.split("#")[0]
+            host = urlparse(u).hostname or ""
+            if u in seen or not self.allow.check(u)[0] or host.endswith("brave.com"):
+                continue
+            seen.add(u)
+            out.append(Link(len(out) + 1, f"{title[:70]}  ({host})", u, snippet))
+        return out[:limit]
+
     def web_results(self, query: str, limit=15) -> list[Link]:
+        """Web search results for `query`: Brave first (clean results), Bing if Brave gives nothing."""
+        try:
+            found = self.brave_results(query, limit)
+            if found:
+                return found
+        except Exception:
+            pass  # rate limited or unreachable: fall back
+        return self._bing_results(query, limit)
+
+    def _bing_results(self, query: str, limit=15) -> list[Link]:
         """Bing results for `query` as links to the real target pages (Bing wraps them in redirect links)."""
         self.open("https://www.bing.com/search?q=" + quote(query))
         rows = self.page.evaluate("""() => [...document.querySelectorAll('li.b_algo')].map(li => {
             const a = li.querySelector('h2 a');
-            return a ? [a.href, (li.querySelector('h2').textContent || '').trim()] : null; }).filter(Boolean)""")
+            return a ? [a.href, (li.querySelector('h2').textContent || '').trim(),
+                        ((li.querySelector('.b_caption p, p.b_lineclamp2, p') || {}).textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 140)] : null; }).filter(Boolean)""")
         out, seen = [], set()
-        for href, title in rows:
+        for href, title, snippet in rows:
             u = parse_qs(urlparse(href).query).get("u", [""])[0]
             if u.startswith("a1"):  # Bing's redirect carries the target as 'a1' + base64url
                 try:
@@ -280,7 +320,7 @@ class Session:
             if u in seen or not self.allow.check(u)[0] or (urlparse(u).hostname or "").endswith("bing.com"):
                 continue
             seen.add(u)
-            out.append(Link(len(out) + 1, f"{title[:70]}  ({urlparse(u).hostname})", u))
+            out.append(Link(len(out) + 1, f"{title[:70]}  ({urlparse(u).hostname})", u, snippet))
         return out[:limit]
 
     def links(self) -> list[Link]:

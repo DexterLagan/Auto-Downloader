@@ -8,12 +8,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
+from . import research as R
 from . import settings
 from . import worker as W
 from .store import Store
 
 store = Store()
 worker = W.Worker(store)
+research = R.Research(store, worker)
 app = FastAPI(title="Auto-Downloader")
 HERE = Path(__file__).parent
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
@@ -57,6 +59,23 @@ class SettingsIn(BaseModel):
     stall_minutes: float | None = None
     search_minutes: float | None = None
     pause_seconds: float | None = None
+    llm_provider: str | None = None
+    openrouter_model: str | None = None
+
+
+class KeyIn(BaseModel):
+    key: str
+
+
+class ChatIn(BaseModel):
+    text: str
+
+
+class ItemIn(BaseModel):
+    name: str | None = None
+    url: str | None = None
+    note: str | None = None
+    checked: bool | None = None
 
 
 class JobsIn(BaseModel):
@@ -89,7 +108,8 @@ def state():
     return {"build": BUILD, "profiles": store.profiles(), "recipes": store.recipes(), "jobs": jobs, "counts": store.counts(),
             "worker": {"paused": worker.paused.is_set(), "current": worker.current,
                        "waiting": worker.waiting_note(), "last_error": worker.last_error,
-                       "model": W.MODEL_FILE, "model_running": worker.llm is not None}}
+                       "model": worker.model_label()[0], "model_local": worker.model_label()[1],
+                       "model_running": worker.llm is not None}}
 
 
 @app.get("/api/live")
@@ -112,7 +132,25 @@ def live_image():
 @app.get("/api/settings")
 def get_settings():
     from . import config
-    return {**settings.load(), "active_downloads_root": str(config.DOWNLOADS_ROOT)}
+    from .llm import openrouter_key
+    # the key itself is never sent to the page, only whether there is one
+    return {**settings.load(), "active_downloads_root": str(config.DOWNLOADS_ROOT), "openrouter_key_set": bool(openrouter_key())}
+
+
+@app.post("/api/openrouter/key")
+def set_openrouter_key(k: KeyIn):
+    from .llm import save_openrouter_key
+    _wrap(save_openrouter_key, k.key)
+    return {"openrouter_key_set": True}
+
+
+@app.get("/api/openrouter/models")
+def openrouter_models():
+    from .llm import openrouter_models as listing
+    try:
+        return {"models": listing()}
+    except Exception as e:
+        raise HTTPException(502, f"could not load the OpenRouter model list: {e}")
 
 
 @app.post("/api/settings")
@@ -198,6 +236,59 @@ def add_jobs(j: JobsIn):
     if not store.profile(j.profile_id):
         raise HTTPException(400, "unknown profile")
     return {"added": _wrap(store.add_jobs, j.profile_id, j.text)}
+
+
+@app.get("/api/research")
+def research_state():
+    return research.state()
+
+
+@app.post("/api/research/message")
+def research_message(m: ChatIn):
+    _wrap(research.send, m.text)
+    return {"ok": True}
+
+
+@app.post("/api/research/stop")
+def research_stop():
+    research.stop()
+    return {"ok": True}
+
+
+@app.post("/api/research/reset")
+def research_reset():
+    _wrap(research.reset)
+    return {"ok": True}
+
+
+@app.post("/api/research/items")
+def research_add_item(i: ItemIn):
+    return _wrap(research.add_item, i.name or "", i.url or "", i.note or "")
+
+
+@app.put("/api/research/items/{iid}")
+def research_update_item(iid: int, i: ItemIn):
+    _wrap(lambda: research.update_item(iid, **i.model_dump(exclude_none=True)))
+    return {"ok": True}
+
+
+@app.delete("/api/research/items/{iid}")
+def research_delete_item(iid: int):
+    research.delete_item(iid)
+    return {"ok": True}
+
+
+@app.post("/api/research/select/{what}")
+def research_select(what: str):
+    if what not in ("all", "none"):
+        raise HTTPException(404)
+    research.set_all(what == "all")
+    return {"ok": True}
+
+
+@app.post("/api/research/launch")
+def research_launch():
+    return {"queued": _wrap(research.launch)}
 
 
 @app.post("/api/queue/clear")

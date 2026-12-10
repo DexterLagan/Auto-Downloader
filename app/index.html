@@ -28,25 +28,71 @@
   .verified { color:var(--ok); border-color:var(--ok); } .needs_review { color:var(--warn); border-color:var(--warn); }
   .searching, .downloading, .verifying { color:var(--acc); border-color:var(--acc); } .discarded { color:var(--mut); }
   .mut { color:var(--mut); } .small { font-size:12px; } .row { display:flex; gap:6px; flex-wrap:wrap; }
-  #layout { display:flex; gap:20px; align-items:flex-start; max-width:2400px; margin:0 auto; padding:0 16px; }
-  #layout main { flex:1; min-width:0; margin:0; padding:16px 0; }
-  #grip { position:absolute; left:-9px; top:0; bottom:0; width:10px; cursor:col-resize; }
-  #grip::after { content:""; position:absolute; left:3px; top:calc(50% - 22px); height:44px; width:4px; border-radius:2px; background:var(--line); }
+  #layout { display:flex; align-items:flex-start; }
+  #layout main { flex:1; min-width:0; max-width:none; margin:0; padding:16px 16px 16px 4px; }
+  #chatcol { position:sticky; top:0; height:100vh; width:var(--leftw, 33.333vw); min-width:300px; max-width:60vw; flex:none; padding:12px 0 12px 16px; display:flex; flex-direction:column; }
+  #chatcol section { flex:1; min-height:0; margin:0; display:flex; flex-direction:column; overflow:hidden; }
+  #chatcol #chat { flex:1; min-height:110px; max-height:none; }
+  #listwrap { max-height:36%; overflow:auto; margin-top:4px; }
+  .card { border:1px solid var(--line); border-radius:6px; padding:5px; margin-bottom:5px; display:grid; gap:4px; }
+  .card input[type=text] { padding:3px 6px; } .card .top { display:flex; gap:6px; align-items:center; } .card input[type=checkbox] { width:auto; flex:none; }
+  #grip { flex:none; align-self:stretch; width:12px; cursor:col-resize; position:relative; }
+  #grip::after { content:""; position:absolute; left:4px; top:calc(50% - 22px); height:44px; width:4px; border-radius:2px; background:var(--line); }
   #grip:hover::after { background:var(--acc); }
+  #toast { position:fixed; right:16px; bottom:16px; max-width:420px; padding:8px 14px; border-radius:8px; background:var(--card); border:1px solid var(--ok); color:var(--ok); box-shadow:0 4px 16px rgba(0,0,0,.25); z-index:50; }
+  #toast.bad { border-color:var(--bad); color:var(--bad); } #toast[hidden] { display:none; }
+  .ok { color:var(--ok); }
   body.resizing { user-select:none; cursor:col-resize; } body.resizing img { pointer-events:none; }
-  #live { position:sticky; width:var(--livew, 44vw); min-width:320px; max-width:80vw; flex:none; position:sticky; top:16px; margin-top:16px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; }
-  #live img { width:100%; border:1px solid var(--line); border-radius:6px; background:var(--bg); display:block; min-height:120px; }
+  #live img { width:100%; max-height:66vh; object-fit:contain; border:1px solid var(--line); border-radius:6px; background:var(--bg); display:block; min-height:160px; }
   #live .u { word-break:break-all; margin:6px 0 2px; } #livelog { max-height:180px; overflow:auto; font:12px/1.4 ui-monospace, Consolas, monospace; margin-top:6px; white-space:pre-wrap; }
-  @media (max-width:1100px) { #layout { flex-direction:column; } #live { width:100%; max-width:100%; position:static; } #grip { display:none; } }
+  @media (max-width:1000px) { #layout { flex-direction:column; } #chatcol { position:static; width:100%; max-width:none; height:auto; padding-right:16px; } #chatcol #chat { flex:none; max-height:300px; } #grip { display:none; } #layout main { padding-left:16px; width:100%; } }
   .url { word-break:break-all; } #msg { min-height:20px; } .err { color:var(--bad); }
+  #chat { max-height:340px; min-height:90px; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:8px; background:var(--bg); }
+  .m { margin:4px 0; white-space:pre-wrap; word-break:break-word; } .m.user { text-align:right; color:var(--acc); }
+  .m.step { color:var(--mut); font-size:12px; } .m.assistant { border-left:3px solid var(--acc); padding-left:8px; }
 </style>
 </head>
 <body>
 <div id="layout">
+<aside id="chatcol">
+  <section id="research">
+    <h2>Research assistant</h2>
+    <div class="small mut" style="margin:-6px 0 6px">Describe a project. The model searches the web, opens pages and builds a list. Nothing is downloaded until you press the Queue button.</div>
+    <div id="chat"></div>
+    <div class="row" style="margin-top:8px;align-items:flex-end;flex-wrap:nowrap">
+      <textarea id="chatin" style="flex:1;min-height:52px;height:52px;font-family:inherit" placeholder="e.g. I need software-defined radio tools for Windows: a receiver app, RTL-SDR drivers and GNU Radio. Find the official download pages."></textarea>
+      <button class="primary" id="chatsend">Send</button><button id="chatstop" class="danger" hidden>Stop</button>
+    </div>
+    <div class="small mut" id="chatstatus"></div>
+    <h2 style="margin:10px 0 2px">The list <span class="mut small" id="listcount"></span></h2>
+    <div id="listwrap"><div id="ritems"></div></div>
+    <div class="row" style="margin-top:6px;align-items:center;flex-wrap:nowrap">
+      <input id="newname" type="text" placeholder="Add by hand: name" style="flex:1;min-width:0">
+      <input id="newurl" type="text" placeholder="address (optional)" style="flex:1;min-width:0">
+      <button id="newadd">Add</button>
+    </div>
+    <div class="row" style="margin-top:6px;align-items:center">
+      <button id="rall" class="small">Select all</button><button id="rnone" class="small">Select none</button>
+      <button class="danger small" id="rreset">New project</button>
+      <span style="flex:1"></span>
+      <button class="primary" id="rlaunch">Queue the ticked entries</button>
+    </div>
+    <div class="small mut" style="margin-top:4px">An entry with an address starts on that page and looks for the file there; one without is searched for by name. Results wait in the review queue.</div>
+  </section>
+</aside>
+<div id="grip" title="Drag to resize"></div>
 <main>
   <h1>Auto-Downloader</h1>
   <div class="bar" id="bar"></div>
   <div id="msg" class="small"></div>
+
+  <section id="live">
+    <h2>Live browser <span class="small mut">(what the model is looking at, and what it decided)</span></h2>
+    <img id="liveimg" alt="Nothing loaded yet. The page the model is looking at appears here while it works.">
+    <div class="u small" id="liveurl"></div>
+    <div class="small mut" id="livemeta"></div>
+    <div id="livelog" class="mut"></div>
+  </section>
 
   <div class="grid">
     <section>
@@ -90,8 +136,20 @@
         <div><label for="ssearch">Keep trying one title for up to this many minutes (other search words, other sites, retries)</label><input id="ssearch" type="number" min="1" step="1"></div>
         <div><label for="spause">Seconds to wait between one search or job and the next (some sites allow one download per IP)</label><input id="spause" type="number" min="0" step="5"></div>
       </div>
+      <div class="grid">
+        <div><label for="sprov">Which model reads the pages and picks the links</label>
+          <select id="sprov"><option value="local">Local: Gemma on this PC (private, slower)</option>
+            <option value="openrouter">OpenRouter (faster; page text is sent to OpenRouter)</option></select></div>
+        <div><label for="smodel">OpenRouter model (type to search the list)</label>
+          <input id="smodel" list="models" autocomplete="off"><datalist id="models"></datalist></div>
+      </div>
+      <div class="row" style="align-items:center;margin-top:6px">
+        <input id="skey" type="password" autocomplete="off" placeholder="OpenRouter key (sk-or-...)" style="max-width:340px">
+        <button id="savekey">Save key</button><span class="small mut" id="keystate"></span>
+      </div>
+      <div class="small mut">With OpenRouter selected, the page titles and link lists the model needs go to OpenRouter and the model's provider. Files never do. The key is stored in the app's data folder, not on the page.</div>
       <div class="small mut">Only one download runs at a time.</div>
-      <p><button class="primary" id="saveSettings">Save settings</button> <span class="small mut">Limits apply to the next download; a new folder applies after restarting the app.</span></p>
+      <p><button class="primary" id="saveSettings">Save settings</button> <b id="savedmsg" class="small ok"></b> <span class="small mut">Limits apply to the next download; a new folder applies after restarting the app.</span></p>
     </details>
   </section>
 
@@ -105,15 +163,8 @@
     <div class="scroll"><table><thead><tr><th>#</th><th>Title</th><th>Profile</th><th>Status</th><th>Reason / result</th></tr></thead><tbody id="jobs"></tbody></table></div>
   </section>
 </main>
-<aside id="live" hidden>
-  <div id="grip" title="Drag to resize"></div>
-  <h2>Live browser <span class="small mut">(drag the left edge to resize)</span></h2>
-  <img id="liveimg" alt="Nothing loaded yet. The page the model is looking at appears here while a job runs.">
-  <div class="u small" id="liveurl"></div>
-  <div class="small mut" id="livemeta"></div>
-  <div id="livelog" class="mut"></div>
-</aside>
 </div>
+<div id="toast" hidden></div>
 <script>
 const $ = id => document.getElementById(id);
 const H = {'Content-Type':'application/json','X-AutoDL':'1'};
@@ -125,7 +176,14 @@ function el(tag, props = {}, ...kids) {
   for (const k of kids) e.append(k);
   return e;
 }
-function say(text, bad) { $('msg').textContent = text || ''; $('msg').className = 'small' + (bad ? ' err' : ''); }
+let toastTimer = null;
+function say(text, bad) {
+  $('msg').textContent = text || ''; $('msg').className = 'small' + (bad ? ' err' : '');
+  const t = $('toast'); clearTimeout(toastTimer);   // a notice that stays in view wherever the page is scrolled
+  if (!text) { t.hidden = true; return; }
+  t.textContent = text; t.className = bad ? 'bad' : ''; t.hidden = false;
+  toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 9000 : 4000);
+}
 const STATIC_PREVIEW = !/^https?:$/.test(location.protocol) || location.hostname === 'tauri.localhost';
 async function api(method, path, body) {
   if (STATIC_PREVIEW) throw new Error('This is a static preview of the page: there is no Auto-Downloader service behind it. Open the app to use it.');
@@ -144,7 +202,7 @@ function render() {
     el('span', {}, w.current ? `Working on job #${w.current}` : (w.paused ? 'Paused' : 'Idle')),
     el('span', { class: 'mut small' }, `Build ${s.build}`),
     ...(w.waiting ? [el('span', { class: 'small' }, `Waiting ${w.waiting.seconds} s: ${w.waiting.why}`)] : []),
-    el('span', {}, `Model: ${w.model}${w.model_running ? ' (loaded)' : ' (loads on first job)'}`),
+    el('span', {}, `Model: ${w.model}${w.model_local === false ? '' : (w.model_running ? ' (loaded)' : ' (loads on first job)')}`),
     ...['queued','searching','downloading','verifying','verified','needs_review','discarded'].filter(k => c[k]).map(k => el('span', {}, pill(k), ' ' + c[k])),
     el('button', { onclick: () => act(() => api('POST', '/api/worker/' + (w.paused ? 'resume' : 'pause'))) }, w.paused ? 'Resume' : 'Pause'),
     el('button', { onclick: () => setLive(!liveOn) }, liveOn ? 'Hide browser' : 'Show browser'),
@@ -220,19 +278,19 @@ $('addRecipe').onclick = () => act(async () => {
   const r = await api('POST', '/api/recipes', { search_url: $('tsearch').value, query: $('tquery').value, file_url: $('tfile').value });
   $('tsearch').value = ''; $('tquery').value = ''; $('tfile').value = ''; say('Learned ' + r.domain + '.');
 });
-// resizable live panel
+// resizable chat column (the browser preview and the controls take the rest)
 (function () {
-  let w = 0; try { w = +localStorage.getItem('autodl.livew') || 0; } catch (e) {}
-  if (w) document.documentElement.style.setProperty('--livew', w + 'px');
+  let w = 0; try { w = +localStorage.getItem('autodl.leftw') || 0; } catch (e) {}
+  if (w) document.documentElement.style.setProperty('--leftw', w + 'px');
   const grip = $('grip');
   grip.onpointerdown = ev => {
     ev.preventDefault(); grip.setPointerCapture(ev.pointerId); document.body.classList.add('resizing');
     grip.onpointermove = e => {
-      w = Math.max(320, Math.min(window.innerWidth * 0.8, $('live').getBoundingClientRect().right - e.clientX));
-      document.documentElement.style.setProperty('--livew', w + 'px');
+      w = Math.max(300, Math.min(window.innerWidth * 0.6, e.clientX - $('chatcol').getBoundingClientRect().left));
+      document.documentElement.style.setProperty('--leftw', w + 'px');
     };
     grip.onpointerup = () => { grip.onpointermove = grip.onpointerup = null; document.body.classList.remove('resizing');
-      try { localStorage.setItem('autodl.livew', String(Math.round(w))); } catch (e) {} };
+      try { localStorage.setItem('autodl.leftw', String(Math.round(w))); } catch (e) {} };
   };
 })();
 $('addJobs').onclick = () => act(async () => {
@@ -245,18 +303,39 @@ async function loadSettings() {
     $('sroot').value = s.downloads_root; $('sgb').value = s.max_download_gb; $('sstall').value = s.stall_minutes;
     $('ssearch').value = s.search_minutes; $('spause').value = s.pause_seconds;
     $('sactive').textContent = 'Currently saving to: ' + s.active_downloads_root;
+    $('sprov').value = s.llm_provider; $('smodel').value = s.openrouter_model;
+    $('keystate').textContent = s.openrouter_key_set ? '✓ A key is saved (it is never shown here).' : 'No key saved yet.';
+    $('keystate').className = 'small ' + (s.openrouter_key_set ? 'ok' : 'mut');
+    $('skey').placeholder = s.openrouter_key_set ? '•••••••• saved. Paste a new key to replace it' : 'OpenRouter key (sk-or-...)';
   } catch (e) { if (!STATIC_PREVIEW) say('Cannot read settings: ' + e.message, true); }
+  try {  // the model list is public; it only needs the internet
+    const m = await api('GET', '/api/openrouter/models');
+    $('models').replaceChildren(...m.models.map(x => el('option', { value: x.id },
+      `${x.name} · ${x.context ? Math.round(x.context / 1000) + 'k' : '?'} ctx · ` +
+      (x.in_per_m == null ? 'variable price' : (x.in_per_m === 0 && x.out_per_m === 0 ? 'free' : `$${x.in_per_m}/$${x.out_per_m} per M tokens`)))));
+  } catch (e) { /* offline: the model name can still be typed */ }
 }
+$('savekey').onclick = async () => {
+  try { await api('POST', '/api/openrouter/key', { key: $('skey').value }); $('skey').value = ''; say('Key saved.'); await loadSettings(); }
+  catch (e) { say(e.message, true); }
+};
 $('saveSettings').onclick = async () => {
   try {
     const r = await api('POST', '/api/settings', { downloads_root: $('sroot').value, max_download_gb: +$('sgb').value, stall_minutes: +$('sstall').value,
-      search_minutes: +$('ssearch').value, pause_seconds: +$('spause').value });
-    say(r.restart_needed ? 'Saved. Restart the app to use the new downloads folder.' : 'Settings saved.');
+      search_minutes: +$('ssearch').value, pause_seconds: +$('spause').value,
+      llm_provider: $('sprov').value, openrouter_model: $('smodel').value.trim() });
+    const note = r.restart_needed ? 'Saved. Restart the app to use the new downloads folder.' : 'Settings saved.';
+    say(note); flash($('savedmsg'), '✓ ' + note);
     await loadSettings();
-  } catch (e) { say(e.message, true); }
+  } catch (e) { say(e.message, true); flash($('savedmsg'), 'Not saved: ' + e.message, true); }
 };
-let liveOn = false, liveSeq = -1;
-try { liveOn = localStorage.getItem('autodl.live') === '1'; } catch (e) {}
+let flashTimer = null;
+function flash(node, text, bad) {   // a note next to the button that was pressed, so it is seen without scrolling
+  clearTimeout(flashTimer); node.textContent = text; node.className = 'small ' + (bad ? 'err' : 'ok');
+  flashTimer = setTimeout(() => { node.textContent = ''; }, bad ? 10000 : 5000);
+}
+let liveOn = true, liveSeq = -1;   // shown by default: the point is to watch it work while you chat
+try { liveOn = localStorage.getItem('autodl.live') !== '0'; } catch (e) {}
 function setLive(on) {
   liveOn = on; $('live').hidden = !on;
   try { localStorage.setItem('autodl.live', on ? '1' : '0'); } catch (e) {}
@@ -277,7 +356,56 @@ async function pollLive() {
   } catch (e) {}
 }
 $('live').hidden = !liveOn;
-loadSettings(); load(); if (!STATIC_PREVIEW) { setInterval(load, 3000); setInterval(pollLive, 1500); pollLive(); }
+// --- research assistant ---------------------------------------------------------------------------------------
+let rs = null, rsTimer = null, rsSig = '', chatSig = '';
+async function loadResearch() {
+  clearTimeout(rsTimer);
+  try { rs = await api('GET', '/api/research'); renderResearch(); } catch (e) { /* the main poll reports connection problems */ }
+  if (rs && rs.busy) rsTimer = setTimeout(loadResearch, 1500);
+}
+function renderResearch() {
+  const chat = $('chat'), sig = rs.messages.length + ':' + rs.busy;
+  if (sig !== chatSig) {
+    const atEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
+    chat.replaceChildren(...(rs.messages.length ? rs.messages.map(m => el('div', { class: 'm ' + m.role }, m.text)) :
+      [el('div', { class: 'm step' }, 'Nothing yet. Tell me what you are looking for.')]));
+    if (atEnd || chatSig === '') chat.scrollTop = chat.scrollHeight;
+    chatSig = sig;
+  }
+  $('chatsend').disabled = rs.busy; $('chatstop').hidden = !rs.busy;
+  $('chatstatus').textContent = rs.busy ? 'Working: ' + (rs.status || '...') : '';
+  const isig = JSON.stringify(rs.items);
+  if (isig !== rsSig && !document.activeElement.closest('#ritems')) {  // do not rebuild while a field is being edited
+    rsSig = isig;
+    const edit = (it, k, ph, style) => el('input', { type: 'text', value: it[k], placeholder: ph, style: style || '', title: it[k], onchange: ev => ritem(it.id, { [k]: ev.target.value }) });
+    $('ritems').replaceChildren(...(rs.items.length ? rs.items.map(it => el('div', { class: 'card' },
+      el('div', { class: 'top' },
+        el('input', { type: 'checkbox', checked: it.checked ? 'checked' : false, onchange: ev => ritem(it.id, { checked: ev.target.checked }) }),
+        edit(it, 'name', 'name', 'flex:1;min-width:0;font-weight:600'),
+        el('button', { class: 'danger small', title: 'Remove from the list', onclick: () => ract(() => api('DELETE', '/api/research/items/' + it.id)) }, '×')),
+      edit(it, 'url', 'address (empty = search by name)', 'font-size:12px'), edit(it, 'note', 'why', 'font-size:12px'))) :
+      [el('div', { class: 'small mut' }, 'The list is empty.')]));
+  }
+  const n = rs.items.filter(i => i.checked).length;
+  $('listcount').textContent = rs.items.length ? `(${rs.items.length} entries, ${n} ticked)` : '';
+  $('rlaunch').textContent = n ? `Queue the ${n} ticked ${n === 1 ? 'entry' : 'entries'}` : 'Queue the ticked entries';
+  $('rlaunch').disabled = !n;
+}
+async function ract(fn) { try { await fn(); } catch (e) { say(e.message, true); } rsSig = ''; await loadResearch(); }
+function ritem(id, fields) { return ract(() => api('PUT', '/api/research/items/' + id, fields)); }
+$('chatsend').onclick = async () => {
+  const t = $('chatin').value.trim(); if (!t) return;
+  try { await api('POST', '/api/research/message', { text: t }); $('chatin').value = ''; await loadResearch(); } catch (e) { say(e.message, true); }
+};
+$('chatin').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('chatsend').click(); } });
+$('chatstop').onclick = () => ract(() => api('POST', '/api/research/stop'));
+$('newadd').onclick = () => ract(async () => { await api('POST', '/api/research/items', { name: $('newname').value, url: $('newurl').value }); $('newname').value = ''; $('newurl').value = ''; });
+$('rall').onclick = () => ract(() => api('POST', '/api/research/select/all'));
+$('rnone').onclick = () => ract(() => api('POST', '/api/research/select/none'));
+$('rreset').onclick = () => confirm('Clear the conversation and the list?') && ract(() => api('POST', '/api/research/reset'));
+$('rlaunch').onclick = () => ract(async () => { const r = await api('POST', '/api/research/launch'); say(`Queued ${r.queued} job(s). Watch them under All jobs.`); await load(); });
+
+loadSettings(); load(); loadResearch(); if (!STATIC_PREVIEW) { setInterval(load, 3000); setInterval(pollLive, 1500); pollLive(); }
 </script>
 </body>
 </html>

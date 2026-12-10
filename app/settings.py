@@ -1,6 +1,7 @@
 """User settings, kept in data\\settings.json. Read fresh each time so most changes apply to the next job."""
 import json
 import os
+import re
 from pathlib import Path
 
 HOME = Path(os.environ.get("AUTODL_HOME", Path(__file__).resolve().parent.parent))
@@ -12,6 +13,8 @@ DEFAULTS = {
     "stall_minutes": 3.0,      # a download that receives no data for this long is cancelled
     "search_minutes": 30.0,    # how long one title may keep searching (retries, other search words, other sites)
     "pause_seconds": 60.0,     # wait between one search or job and the next (sites that allow one download per IP)
+    "llm_provider": "local",   # "local" = Gemma on this PC; "openrouter" = a model on OpenRouter (page text leaves the PC)
+    "openrouter_model": "google/gemma-4-26b-a4b-it",
 }
 
 
@@ -24,6 +27,10 @@ def load() -> dict:
                 out[k] = data[k]
     except (OSError, ValueError):
         pass
+    if out["llm_provider"] == "openrouter":  # without a key the cloud model cannot work: stay on the local one
+        from .llm import openrouter_key
+        if not openrouter_key():
+            out["llm_provider"] = "local"
     return out
 
 
@@ -57,8 +64,18 @@ def validate(new: dict) -> dict:
         raise ValueError("Largest download must be between 0.1 and 2000 GB.")
     if not 0.5 <= minutes <= 120:
         raise ValueError("Stall timeout must be between 0.5 and 120 minutes.")
+    provider = str(new.get("llm_provider", cur["llm_provider"]))
+    model = str(new.get("openrouter_model", cur["openrouter_model"]) or "").strip()
+    if provider not in ("local", "openrouter"):
+        raise ValueError("The model must be 'local' or 'openrouter'.")
+    if not re.fullmatch(r"[\w.\-:/~]{3,100}", model):
+        raise ValueError("Pick an OpenRouter model, for example google/gemma-4-26b-a4b-it.")
+    if provider == "openrouter":
+        from .llm import openrouter_key
+        if not openrouter_key():
+            raise ValueError("Add your OpenRouter key first (Save key), then choose OpenRouter.")
     return {"downloads_root": root, "max_download_gb": gb, "stall_minutes": minutes,
-            "search_minutes": search, "pause_seconds": pause}
+            "search_minutes": search, "pause_seconds": pause, "llm_provider": provider, "openrouter_model": model}
 
 
 def save(new: dict) -> dict:

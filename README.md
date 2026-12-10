@@ -83,6 +83,26 @@ To tidy up: **Discard all** (next to *Review queue*) discards every job waiting 
 (next to *All jobs*) removes jobs that have not started yet (a job already running is not stopped); **Clear discarded** removes the
 discarded jobs from the list. Verified jobs are never touched by these buttons. Each asks for confirmation first.
 
+### Research assistant: a chat that builds the list
+
+When you do not have titles yet, describe the project in the **Research assistant** panel: *"I need software-defined radio tools for
+Windows: a receiver app, the RTL-SDR drivers and GNU Radio."* The model searches the web, opens pages (watch it in **Show browser**),
+and adds what fits to **the list**: a name, an address and a one-line reason. You can keep talking to it ("add Zadig, drop SDR++"),
+edit or remove entries, tick the ones you want, and add your own.
+
+When the list looks right, **Queue the ticked entries** turns each entry into a job on the *Any site* profile: an entry with an
+address starts on that page and looks for the file there; an entry without one is searched for by name. Results wait in the review
+queue as usual. The assistant cannot download anything and can only add links it was actually shown; the button is yours.
+
+It works best with **OpenRouter** selected (the search itself uses OpenRouter's web search, about a cent per search, and each model
+step takes about a second). With the local model it falls back to reading a search page in the browser, which is slower and less
+reliable. The conversation and list are kept between launches; **New project** clears them. If your request names no subject
+(*"I need some good tools"*), the assistant asks what you want before it searches.
+
+**Layout.** The assistant sits in a column on the left (about a third of the window; drag the divider to resize, the width is
+remembered) and stays in view while you scroll. The live browser is on the right, directly under the title, with the queue controls,
+profiles, settings, review queue and job list below it, so you can chat while watching the browser and still use the controls.
+
 ### 4. Teach it a site
 
 If a site needs a particular search address or keeps its files in a particular place, show it once:
@@ -116,6 +136,20 @@ A title is not a single attempt. The program keeps trying for up to **30 minutes
    this keeps the tool well inside that.
 
 If time runs out, the job goes to review and lists the words it tried. Every attempt shows in the live browser panel.
+
+### Choosing the model: local or OpenRouter
+
+By default the model is Gemma 4 E4B running on your PC: private, but about 25 seconds per step (about 6 tokens/s writing, 90
+tokens/s reading, on an 8-core i7-10700T with 16 GB). A larger local model is not worth it on that hardware: Gemma 4 12B (Q4_K_M,
+6.6 GB) measured 2.6 tokens/s writing and about 80 seconds per step, three times slower, with no better picks on an 11-prompt test.
+The app falls back to the local model if OpenRouter is selected but no key is saved. In **Settings**, you can switch to
+**OpenRouter** instead and pick any model from its list (the selector shows context size and price; type to search). A step then
+takes about a second, and a whole search costs a fraction of a cent. Paste your OpenRouter key under **Save key**; it is stored in
+the app's data folder (`data\openrouter.key`), never shown on the page, and never part of the repository. You can also set the
+`OPENROUTER_API_KEY` environment variable.
+
+**What leaves your PC with OpenRouter:** the title you searched for, and the page titles and link lists the model reads, go to
+OpenRouter and the model's provider. Downloaded files never do. Switch back to *Local* to keep everything on your machine.
 
 ### Settings
 
@@ -194,7 +228,7 @@ Measured on the target machine: Gemma 4 E4B reads about 110-130 tokens/s and wri
 Working end to end: installer and first-run setup, profiles (create, edit, delete), any-site web search, on-site search, taught sites,
 live browser view, verification, review queue, watchdog and settings.
 
-The release workflow builds the installer on GitHub (tags `v0.1.0` to `v0.1.3` so far), and the installer it built for `v0.1.2` has
+The release workflow builds the installer on GitHub (tags `v0.1.0` to `v0.2.0` so far), and the installer it built for `v0.1.2` has
 been installed and run. Searching hard, ad-heavy ROM sites is still a work in progress: the tool now finds the right item page on
 sites such as vimm.net, but the final download button there is for you to press.
 
@@ -204,7 +238,7 @@ checked; sites that need clicks, countdowns or bot checks are out of reach by de
 
 ## Which version am I running?
 
-The window title bar shows it: `Auto-Downloader v0.1.3`. Compare it with the number on the
+The window title bar shows it: `Auto-Downloader v0.2.0`. Compare it with the number on the
 [Releases page](https://github.com/DexterLagan/Auto-Downloader/releases/latest). The page also shows a build stamp (date and time of the code).
 
 ## License
