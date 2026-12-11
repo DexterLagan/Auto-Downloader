@@ -15,6 +15,33 @@ source profiles, job entry, review queue and job list.*
 Accuracy and safety come before speed. It is built to run for hours without supervision, and it never trusts the model with
 anything beyond "pick link number N".
 
+## Minimum system requirements
+
+**No graphics card (GPU) is needed.** Everything runs on an ordinary CPU, and there is nothing to configure for that.
+
+- **System:** Windows 10 or 11, 64-bit. No administrator rights are needed to install.
+- **Processor:** any modern x64 CPU. It was built and measured on an 8-core Core i7-10700T (a 2020 desktop chip, no GPU used).
+- **Memory:** 16 GB is comfortable with the default local model (about 4.6 GB while loaded, plus the browser). With **OpenRouter**
+  selected the local model is not loaded at all, so memory use is mainly the browser.
+- **Disk:** about 7 GB for the app, its model and its tools after first-run setup, plus room for what you download.
+- **Internet:** needed for the sites you ask it to visit and for first-run setup (it downloads the model, ClamAV and Chromium once).
+
+**Two ways to run the model, your choice in Settings:**
+
+| | Local (default) | OpenRouter (optional) |
+|---|---|---|
+| Where the model runs | On your PC, CPU only | In the cloud, with your own OpenRouter key |
+| Needs a GPU | No | No |
+| Speed (measured) | About 25 seconds per step, so a search takes minutes | About 1 second per step |
+| Cost | Free | A fraction of a cent per search |
+| Privacy | Nothing leaves your PC except the sites you visit | The page titles and link lists the model reads go to OpenRouter and the model's provider; downloaded files never do |
+
+**The app is CPU-only today.** It ships llama.cpp's CPU build, so a graphics card is not used even if you have one (see *GPU support*
+under [Future ideas](#future-ideas-to-do)). OpenRouter runs the model on its own servers, so your hardware does not matter for it.
+
+A slower PC just means slower steps, not a different program. If yours is slow or short on memory, switch to OpenRouter: see
+[Choosing the model](#choosing-the-model-local-or-openrouter).
+
 ## What it does
 
 - **Finds files by title.** Type `Alpine virt 3.24.4 x86_64` or `Debian 13.8.0 netinst amd64`; the model reads a numbered list of
@@ -55,8 +82,8 @@ The installer is unsigned, so Windows SmartScreen will warn on first run ("More 
 Installed data lives in `%LOCALAPPDATA%\Auto-Downloader`. The uninstaller removes it only if you tick *Delete the application data*,
 and never touches your downloads.
 
-**Requirements:** Windows 10 or 11 (x64), enough free RAM for a 4.6 GiB model while it is loaded (a 16 GB machine is comfortable), and roughly
-6 GB of disk for the app data plus room for your downloads. No GPU needed. Tested on a Core i7-10700T with 16 GB.
+**Requirements:** see [Minimum system requirements](#minimum-system-requirements) above. No GPU is needed. Tested on a Core i7-10700T
+with 16 GB.
 
 ## Using it
 
@@ -268,6 +295,12 @@ checked; sites that need clicks, countdowns or bot checks are out of reach by de
   saved session (it must never apply to *Any site* web search), how it is stored and protected on disk (cookies are as sensitive as a
   password), how to show and revoke it, what to do when a login expires or asks for a second step, and Google blocking sign-in from
   automated browsers (a one-time manual login in a normal window is the likely path). Never type or store your password in the app.
+- **GPU support for the local model.** The installer downloads llama.cpp's CPU-only Windows build and the server is started with a
+  thread count only, so no GPU is ever used. llama.cpp also publishes Vulkan (NVIDIA, AMD, Intel) and CUDA (NVIDIA) builds. Adding
+  support means: offering or detecting a GPU build at setup (each with a pinned checksum), passing a GPU-layers setting when the server
+  starts, and falling back to the CPU when the model does not fit or the GPU fails to load it. A GPU would also make larger local
+  models practical (Gemma 4 12B was about three times slower than the default only because it ran on the CPU). Not tried yet: it
+  cannot be tested on the development PC, which has only an Intel UHD 630, so someone with a suitable card would need to confirm it.
 - **Pixel-level clicking** for pages with no usable link (a download that is a button, a form, a canvas): see the notes under
   *Eyes for the browser* below.
 
