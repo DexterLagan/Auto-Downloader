@@ -1,12 +1,16 @@
 # Auto-Downloader
 
 An unattended file fetcher for Windows. You give it a list of **titles** and, optionally, the **websites it may use**. A small
-language model running on your own computer (CPU only, no cloud, no account) browses those sites, picks the right download link,
-and the program downloads it, checks it, and files it. Anything it cannot verify waits in a **review queue** for you.
+language model running on your own computer (by default CPU only, no cloud, no account; an optional OpenRouter setting trades privacy
+for speed) browses those sites, picks the right download link, and the program downloads it, checks it, and files it. Anything it
+cannot verify waits in a **review queue** for you. A **research assistant** chat can also find the pages for you, and any page can be
+saved as a PDF or a single HTML file.
 
-![Auto-Downloader: source profiles, job entry, teaching a site, review queue and the live browser panel](docs/screenshot.png)
+![Auto-Downloader: the research assistant chat on the left, the live browser on the right, controls below](docs/screenshot.png)
 
-*The screenshot uses example data. The right-hand panel is the live browser: the page the model is looking at, and what it decided.*
+*An illustrative conversation (the chat and list were prepared for this picture, the page is a real one). Left: the research
+assistant and the list it builds. Right: the live browser, showing the page the model is looking at and what it decided. Below: the
+source profiles, job entry, review queue and job list.*
 
 Accuracy and safety come before speed. It is built to run for hours without supervision, and it never trusts the model with
 anything beyond "pick link number N".
@@ -21,8 +25,12 @@ anything beyond "pick link number N".
   supply) and a ClamAV scan. Pass: the file goes to the library with a JSON record. Anything else: the review queue, with the reason.
 - **Learns a site from one example.** *Teach a site* remembers a site's search-results address and where its files live, then reuses
   that for other titles. Teaching can also start from a finished job (the **Teach** button).
-- **Shows its work.** The **Show browser** panel (right side, resizable) shows each page the model opens, the address, and a log of
-  its decisions.
+- **Shows its work.** The live browser (top right, always visible; **Hide browser** collapses it) shows each page the model opens,
+  the address, and a log of its decisions.
+- **Researches with you.** The chat on the left searches the web, opens pages and builds a list of pages and files for a project;
+  you tick the entries and queue them. It cannot download anything itself.
+- **Saves pages.** Any web page can be saved as a PDF and/or one self-contained, script-free HTML file.
+- **Local or cloud model.** The local Gemma model is the default; OpenRouter (with a model selector) is optional and much faster.
 - **Protects your disk.** A watchdog cancels downloads that stall, grow past the size limit, run too long, or would fill the drive.
 
 ## Download and install
@@ -82,6 +90,22 @@ Open **Show browser** to follow along. In the review queue you can **Accept** (m
 To tidy up: **Discard all** (next to *Review queue*) discards every job waiting for review and deletes their files; **Clear queue**
 (next to *All jobs*) removes jobs that have not started yet (a job already running is not stopped); **Clear discarded** removes the
 discarded jobs from the list. Verified jobs are never touched by these buttons. Each asks for confirmation first.
+
+### Saving web pages (PDF and HTML)
+
+A job can save a **web page** instead of downloading a file. Under **Add jobs**, change *What to do* to *Save web pages as PDF*,
+*as one HTML file*, or *as PDF and HTML*, then put one address per line. (In CSV, add a `save` column with `pdf`, `html` or `both`.)
+In the research list, the selector next to **Queue the ticked entries** does the same for the ticked entries that have an address.
+
+- **PDF** is Chromium's own print-to-PDF of the page as it looks on screen, backgrounds included.
+- **HTML** is one self-contained file: the page after its scripts ran, with stylesheets, images and fonts inlined, so it opens offline
+  with zero web requests. Every script, frame and plug-in is removed and the file carries a policy that blocks scripts, so opening it
+  later cannot run anything. Links keep pointing at the real pages. An image over 8 MB, or past 60 MB in total, stays a link.
+- The page loads inside the same browser session as downloads, so the profile's domain list applies, and a **bot check page is never
+  bypassed**: the job goes to review saying so. An address that is a file rather than a page also goes to review.
+- Saved files are checked like downloads (type, size, file header, SHA-256 recorded, ClamAV; the HTML must contain no script). A page
+  has no published checksum, so passing those checks files it in the **library**; a failure sends it to **review**.
+  Both formats use the page's title as the file name.
 
 ### Research assistant: a chat that builds the list
 
@@ -228,7 +252,7 @@ Measured on the target machine: Gemma 4 E4B reads about 110-130 tokens/s and wri
 Working end to end: installer and first-run setup, profiles (create, edit, delete), any-site web search, on-site search, taught sites,
 live browser view, verification, review queue, watchdog and settings.
 
-The release workflow builds the installer on GitHub (tags `v0.1.0` to `v0.2.1` so far), and the installer it built for `v0.1.2` has
+The release workflow builds the installer on GitHub (tags `v0.1.0` to `v0.3.0` so far), and the installer it built for `v0.1.2` has
 been installed and run. Searching hard, ad-heavy ROM sites is still a work in progress: the tool now finds the right item page on
 sites such as vimm.net, but the final download button there is for you to press.
 
@@ -236,10 +260,96 @@ Not done or not verified: the installer is unsigned; ClamAV detection of a real 
 exercised (Windows Defender removes the test file first; the fail-closed path is proven); the ClamAV archive's Cisco signature is not
 checked; sites that need clicks, countdowns or bot checks are out of reach by design; there is no login or multi-user support.
 
+## Future ideas (to do)
+
+- **Signed-in browsing.** Some pages and files are only reachable when you are logged in (for example Google Drive or Docs). The idea:
+  you log in once, by hand, in a browser window the app opens, and the app keeps that browser profile in its own data folder so the
+  headless browser can work as you on the sites you allow. Open questions before building it: which profile or site list may use the
+  saved session (it must never apply to *Any site* web search), how it is stored and protected on disk (cookies are as sensitive as a
+  password), how to show and revoke it, what to do when a login expires or asks for a second step, and Google blocking sign-in from
+  automated browsers (a one-time manual login in a normal window is the likely path). Never type or store your password in the app.
+- **Pixel-level clicking** for pages with no usable link (a download that is a button, a form, a canvas): see the notes under
+  *Eyes for the browser* below.
+
+### Eyes for the browser (notes from a spike, December 2026)
+
+Today the model picks links from the page's own link list. A pixel-level helper would cover pages with no usable link. Two small
+vision models were looked at; neither is built into the app.
+
+- **Holo-3.1-0.8B** (H Company, Apache-2.0, a Qwen 3.5 0.8B fine-tune). Runs in the bundled llama.cpp as a 0.8 GB file plus a 0.2 GB
+  vision file. Tried on four real pages (GitHub release link, Wikipedia search button, a Debian file list, Alpine downloads) at
+  1280x800 on this CPU: about **9 to 11 seconds per click** (about 1,050 prompt tokens at about 120 tokens/s, then about 20 tokens at
+  21/s). With the prompt `Localize an element on the GUI image according to the provided target and output a click position. You
+  must output a valid JSON following the format: {"action": "click_absolute", "x": <int>, "y": <int>}` it answered on a **0 to 1000
+  grid** (multiply by width/1000 and height/1000) and landed on the target **3 of 4 times**; it missed a 22x17 px link in a long file
+  list and once returned a list instead of a number. Two other prompt styles did worse (0 of 4 and 2 of 4). Four trials is a tiny sample.
+  The motivating case, vimm.net's download button, could not be tested: the site showed a Cloudflare human check, which this tool does
+  not attempt to pass.
+- **Dexter-1 0.8B** (Steelman Labs, Apache-2.0, a fine-tune of Holo-3.1-0.8B) drives the mouse live, about every 133 ms, from two
+  recent frames, a crop around the cursor and the last 2 seconds of mouse positions. Its server needs Python 3.13 with a pinned
+  torch/transformers/lerobot stack and a CUDA GPU (or Apple silicon, slower and lower quality); its only client captures a Mac screen.
+  The wire protocol is small (msgpack over a websocket: JPEG frames and a 5-number mouse state in, mouse-state rows out), so a client
+  driving a Playwright page is possible, but this PC has no suitable GPU, so it would need a rented GPU or Steelman's hosted API,
+  and page screenshots would leave the PC. It is not available as a GGUF. Its published benchmark numbers are the vendor's own.
+- **Where it would plug in:** as a swappable "click this" step after the planner (Gemma or OpenRouter) decides what to do, always
+  acting through our own browser session so the domain list, watchdog and verification stay in force. A pixel click must never be
+  used to get past a bot check or login wall.
+
 ## Which version am I running?
 
-The window title bar shows it: `Auto-Downloader v0.2.1`. Compare it with the number on the
+The window title bar shows it: `Auto-Downloader v0.3.0`. Compare it with the number on the
 [Releases page](https://github.com/DexterLagan/Auto-Downloader/releases/latest). The page also shows a build stamp (date and time of the code).
+
+## Release history
+
+**v0.3.0 (2026-12-11): save web pages, new screenshot**
+- New: **save a web page as PDF and/or one self-contained HTML file**, as a job type. Add jobs has a *What to do* selector (CSV: a `save`
+  column) and the research list has the same selector. The HTML has its stylesheets, images and fonts inlined, no scripts, frames or
+  plug-ins, and a policy that blocks scripts; it opens offline with no web requests. Files are checked (type, size, file header,
+  SHA-256 recorded, ClamAV, no script) and filed in the library, or in review on any failure. Bot-check pages are never bypassed.
+- The README has a new screenshot of the chat-and-browser layout, a *Future ideas* section (signed-in browsing) and the notes from a
+  small-vision-model spike (Holo-3.1-0.8B, Dexter-1).
+
+**v0.2.1 (2026-12-10): chat and preview fixes**
+- **Clear chat** button (keeps the list); **New project** still clears both.
+- The live preview is a plain black box until the first screenshot, instead of a broken-image icon.
+- The assistant looks for the page of the exact item you asked for. If it cannot find it, it adds the exact title *without* an
+  address (the job then searches by name) instead of adding a general site. It recognises bot-check pages ("Just a moment"), goes back
+  to the earlier results, and cannot add a search-engine results page to the list.
+
+**v0.2.0 (2026-12-10): research assistant, OpenRouter, new layout**
+- New: **research assistant chat**. Describe a project; the model searches the web, opens pages and builds a list of names, addresses
+  and reasons. You edit the list, tick entries and **Queue the ticked entries**. It cannot download anything. The conversation and list
+  survive restarts. It asks a question instead of searching when the request names no subject.
+- New: **OpenRouter** as an optional model provider with a model selector (type to search; shows context size and price) and a
+  **Save key** box. The key lives only in the app's data folder, never on the page or in the repository. The assistant's web search
+  uses OpenRouter's web search when it is selected. Selecting OpenRouter without a key falls back to the local model.
+- New layout: the assistant is a left column (about a third of the window, resizable, remembered); the live browser is on the right,
+  always visible, with the controls below it.
+- A visible **Settings saved** confirmation and toasts for every notice.
+- The **local model is the default** again. The local client now also reports llama.cpp's tokens-per-second.
+- Measured, not shipped: Gemma 4 12B Q4_K_M was three times slower than the default E4B model with no better picks on an 11-prompt
+  test, so E4B stays.
+
+**v0.1.3 (2026-12-08): item pages and queue clean-up**
+- The search stops at an item page whose download is a button or form and sends the job to review with that page's address.
+- A site's name-words are not searched twice on the same site once they gave real results.
+- Buttons: **Clear queue**, **Discard all** (review queue) and **Clear discarded** (job list).
+
+**v0.1.2 (2026-12-07): better site searches**
+- For a site's own search, the platform-free words go first (`Sims 2` finds every console where `Sims 2 Xbox` finds nothing); the
+  model picks the console from the result's table row, which it is now shown. A clearer log when it gives up.
+
+**v0.1.1 (2026-12-06): patience, and the version in the title**
+- The window title shows the version; the project is under the Apache 2.0 license.
+- A title is no longer one attempt: a ladder of search words, a relevance check that ignores filler and platform words and re-checks
+  late-loading results, retries, up to 30 minutes per title, 60-second pauses, and one download at a time. One site is searched
+  fully before the next.
+
+**v0.1.0 (2026-12-05): first build**
+- Source profiles (domain allowlists), jobs by title, verification and review queue, ClamAV, the live browser panel, profile editing,
+  taught-site recipes, the watchdog, and the per-user Windows installer built by GitHub Actions. (The v0.1.0 release was withdrawn
+  and replaced by v0.1.1; its tag remains.)
 
 ## License
 

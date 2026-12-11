@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import os
+import re
 import sqlite3
 import threading
 from datetime import datetime, timezone
@@ -26,6 +27,17 @@ CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
 CREATE TABLE IF NOT EXISTS recipes (
   domain TEXT PRIMARY KEY, data TEXT NOT NULL, created TEXT NOT NULL);
 """
+
+
+def parse_save(text) -> str:
+    """'pdf', 'html', 'pdf+html' or 'both' -> 'pdf', 'html' or 'pdf,html'; '' means an ordinary file download."""
+    t = (text or "").strip().lower()
+    if not t:
+        return ""
+    found = {"pdf", "html"} if t == "both" else set(re.split(r"[+,\s/&]+", t)) - {""}
+    if not found or found - {"pdf", "html"}:
+        raise ValueError(f"unknown page format {text!r}: use pdf, html or both")
+    return ",".join(f for f in ("pdf", "html") if f in found)
 
 
 def site_key(host: str) -> str:
@@ -83,6 +95,10 @@ class Store:
         self.db.row_factory = sqlite3.Row
         with self.lock:
             self.db.executescript(SCHEMA)
+            try:  # older databases lack this column: '' = download a file, else 'pdf', 'html' or 'pdf,html'
+                self.db.execute("ALTER TABLE jobs ADD COLUMN save_as TEXT NOT NULL DEFAULT ''")
+            except sqlite3.OperationalError:
+                pass
             # built-in profile with no domain limit: jobs start from a web search (see allowlist "*")
             self.db.execute("INSERT OR IGNORE INTO profiles(name,domains,created) VALUES(?,?,?)",
                             (ANY_SITE, '["*"]', now()))
@@ -155,15 +171,22 @@ class Store:
         self._q("DELETE FROM profiles WHERE id=?", (pid,), commit=True)
 
     # --- jobs ----------------------------------------------------------
-    def add_jobs(self, profile_id: int, text: str) -> int:
-        """`text` is either one title per line, or CSV with header title,hint_url,min_mb,max_mb,sha256."""
+    def add_jobs(self, profile_id: int, text: str, save: str = "") -> int:
+        """`text` is either one title per line, or CSV with header title,hint_url,min_mb,max_mb,sha256[,save].
+        With `save` ('pdf', 'html' or 'both'), or a save column, a job saves a web page instead of downloading a file:
+        it then needs an address, and a plain line is taken as the address."""
         text = text.strip()
         if not text:
             return 0
+        default_save = parse_save(save)
         rows = []
         if text.lower().startswith("title,"):
             for r in csv.DictReader(io.StringIO(text)):
                 rows.append(r)
+        elif default_save:
+            for ln in text.splitlines():
+                if ln.strip():
+                    rows.append({"title": ln.strip(), "hint_url": ln.strip()})
         else:
             rows = [{"title": ln.strip()} for ln in text.splitlines() if ln.strip()]
         n = 0
@@ -174,12 +197,15 @@ class Store:
             hint = (r.get("hint_url") or "").strip() or None
             if hint and urlparse(hint).scheme not in ("http", "https"):
                 raise ValueError(f"hint_url must be http(s): {hint}")
+            save_as = parse_save(r.get("save") or "") or default_save
+            if save_as and not hint:
+                raise ValueError(f"{title!r}: saving a page needs its address (a line that starts with http:// or https://)")
             num = lambda k: float(r[k]) if (r.get(k) or "").strip() else None
             sha = (r.get("sha256") or "").strip().lower() or None
             if sha and (len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha)):
                 raise ValueError(f"bad sha256 for {title!r}")
-            self._q("INSERT INTO jobs(profile_id,title,hint_url,min_mb,max_mb,sha256,created,updated) VALUES(?,?,?,?,?,?,?,?)",
-                    (profile_id, title, hint, num("min_mb"), num("max_mb"), sha, now(), now()))
+            self._q("INSERT INTO jobs(profile_id,title,hint_url,min_mb,max_mb,sha256,save_as,created,updated) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (profile_id, title, hint, num("min_mb"), num("max_mb"), sha, save_as, now(), now()))
             n += 1
         with self.lock:
             self.db.commit()

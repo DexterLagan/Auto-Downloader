@@ -76,9 +76,17 @@
       <button class="small" id="rclearchat" title="Forget the conversation, keep the list">Clear chat</button>
       <button class="danger small" id="rreset">New project</button>
       <span style="flex:1"></span>
+    </div>
+    <div class="row" style="margin-top:6px;align-items:center;flex-wrap:nowrap">
+      <select id="rsave" style="flex:1;min-width:0" title="What to do with each ticked entry">
+        <option value="">Download the file</option>
+        <option value="pdf">Save the page as PDF</option>
+        <option value="html">Save the page as HTML</option>
+        <option value="both">Save the page as PDF and HTML</option>
+      </select>
       <button class="primary" id="rlaunch">Queue the ticked entries</button>
     </div>
-    <div class="small mut" style="margin-top:4px">An entry with an address starts on that page and looks for the file there; one without is searched for by name. Results wait in the review queue.</div>
+    <div class="small mut" style="margin-top:4px">An entry with an address starts on that page and looks for the file there; one without is searched for by name. Saving a page needs an address. Results wait in the review queue, or in the library when the page was saved and passed its checks.</div>
   </section>
 </aside>
 <div id="grip" title="Drag to resize"></div>
@@ -108,7 +116,14 @@
     <section>
       <h2>Add jobs</h2>
       <label for="jprofile">Source profile</label><select id="jprofile"></select>
-      <label for="jtext">Titles, one per line &mdash; or CSV starting with <code>title,hint_url,min_mb,max_mb,sha256</code></label>
+      <label for="jsave">What to do</label>
+      <select id="jsave">
+        <option value="">Download a file (find it by title)</option>
+        <option value="pdf">Save web pages as PDF (one address per line)</option>
+        <option value="html">Save web pages as one HTML file (one address per line)</option>
+        <option value="both">Save web pages as PDF and HTML (one address per line)</option>
+      </select>
+      <label for="jtext">Titles, one per line &mdash; or CSV starting with <code>title,hint_url,min_mb,max_mb,sha256</code> (optional last column <code>save</code>: pdf, html or both)</label>
       <textarea id="jtext" placeholder="Debian 13.8.0 netinst amd64&#10;Alpine virt 3.24.4 x86_64"></textarea>
       <p><button class="primary" id="addJobs">Queue jobs</button></p>
     </section>
@@ -296,7 +311,7 @@ $('addRecipe').onclick = () => act(async () => {
   };
 })();
 $('addJobs').onclick = () => act(async () => {
-  const r = await api('POST', '/api/jobs', { profile_id: +$('jprofile').value, text: $('jtext').value });
+  const r = await api('POST', '/api/jobs', { profile_id: +$('jprofile').value, text: $('jtext').value, save: $('jsave').value });
   $('jtext').value = ''; say(`Queued ${r.added} job(s).`);
 });
 async function loadSettings() {
@@ -406,7 +421,7 @@ $('rall').onclick = () => ract(() => api('POST', '/api/research/select/all'));
 $('rnone').onclick = () => ract(() => api('POST', '/api/research/select/none'));
 $('rclearchat').onclick = () => confirm('Clear the conversation? The list is kept.') && ract(() => api('POST', '/api/research/reset?chat_only=true'));
 $('rreset').onclick =() => confirm('Clear the conversation and the list?') && ract(() => api('POST', '/api/research/reset'));
-$('rlaunch').onclick = () => ract(async () => { const r = await api('POST', '/api/research/launch'); say(`Queued ${r.queued} job(s). Watch them under All jobs.`); await load(); });
+$('rlaunch').onclick = () => ract(async () => { const r = await api('POST', '/api/research/launch?save=' + encodeURIComponent($('rsave').value)); say(`Queued ${r.queued} job(s). Watch them under All jobs.`); await load(); });
 
 loadSettings(); load(); loadResearch(); if (!STATIC_PREVIEW) { setInterval(load, 3000); setInterval(pollLive, 1500); pollLive(); }
 </script>

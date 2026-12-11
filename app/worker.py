@@ -1,4 +1,4 @@
-﻿"""Background worker: one job at a time. Search with the model, download, verify, file the result.
+"""Background worker: one job at a time. Search with the model, download, verify, file the result.
 
 Politeness rules (some sites allow one download per IP and block the next until the first finishes):
   * only one job, and so one download, runs at a time;
@@ -15,6 +15,7 @@ from . import config, settings
 from .chooser import core_words, find_file, plan_queries
 from .fetcher import DownloadAborted, NotAFile, Session, finish, live_log
 from .llm import LlamaServer, OpenRouterClient
+from .pagesave import save_job as save_page
 from .store import Store
 
 MODEL_FILE = os.environ.get("AUTODL_MODEL", "gemma-4-E4B-it-Q4_K_M.gguf")
@@ -188,6 +189,16 @@ class Worker(threading.Thread):
         live_log(f"job #{jid}: {job['title']}")
         sess = Session(profile["domains"])
         try:
+            if job.get("save_as"):  # save the page itself (PDF and/or HTML) instead of looking for a file on it
+                st.update(jid, status="downloading", reason=f"saving the page as {job['save_as'].replace(',', ' and ').upper()}")
+                try:
+                    rec = save_page(sess, job, job["save_as"])
+                except Exception as e:
+                    st.update(jid, status="needs_review", reason=f"could not save the page: {str(e)[:250]}")
+                    return
+                st.update(jid, status=rec["outcome"], reason=rec["reason"][:300], file_path=rec["file"], chosen_url=rec["url"],
+                          detail={"record": rec, "steps": [], "queries_tried": []})
+                return
             if job["hint_url"]:  # the user named the start page: one look, no search words
                 start = job["hint_url"]
                 if not sess.allow.check(start)[0]:

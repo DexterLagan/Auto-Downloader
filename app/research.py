@@ -147,9 +147,10 @@ class Research:
                 i["checked"] = checked
             self._save()
 
-    def launch(self) -> int:
+    def launch(self, save: str = "") -> int:
         """Turn the ticked entries into jobs on the built-in 'any site' profile. An entry with an address starts on that
-        page and looks for the file there; an entry without one is searched for by name. Results always go to review."""
+        page and looks for the file there; an entry without one is searched for by name. Results always go to review.
+        With `save` ('pdf', 'html' or 'both') the pages themselves are saved instead; entries without an address stay on the list."""
         any_site = next((p for p in self.store.profiles() if p["domains"] == ["*"]), None)
         if not any_site:
             raise ValueError("The built-in 'Any site' profile is missing.")
@@ -157,12 +158,18 @@ class Research:
             chosen = [i for i in self.items if i["checked"]]
             if not chosen:
                 raise ValueError("Tick at least one entry first.")
+            skipped = [i for i in chosen if save and not i["url"]]
+            chosen = [i for i in chosen if i not in skipped]
+            if not chosen:
+                raise ValueError("Saving a page needs an address: the ticked entries have none. Open the page first, or add an address.")
             buf = io.StringIO()
             w = csv.writer(buf)
-            w.writerow(["title", "hint_url", "min_mb", "max_mb", "sha256"])
+            w.writerow(["title", "hint_url", "min_mb", "max_mb", "sha256", "save"])
             for i in chosen:
-                w.writerow([i["name"], i["url"], "", "", ""])
+                w.writerow([i["name"], i["url"], "", "", "", save])
             n = self.store.add_jobs(any_site["id"], buf.getvalue())
+            if skipped:
+                self._say("step", f"Left on the list (no address to save): {', '.join(i['name'] for i in skipped)}")
             ids = {i["id"] for i in chosen}
             self.items = [i for i in self.items if i["id"] not in ids]
             self._save()

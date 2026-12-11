@@ -81,6 +81,7 @@ class ItemIn(BaseModel):
 class JobsIn(BaseModel):
     profile_id: int
     text: str
+    save: str = ""   # '' = download files; 'pdf', 'html' or 'both' = save the pages at these addresses
 
 
 def _wrap(fn, *a):
@@ -235,7 +236,7 @@ def del_profile(pid: int):
 def add_jobs(j: JobsIn):
     if not store.profile(j.profile_id):
         raise HTTPException(400, "unknown profile")
-    return {"added": _wrap(store.add_jobs, j.profile_id, j.text)}
+    return {"added": _wrap(store.add_jobs, j.profile_id, j.text, j.save)}
 
 
 @app.get("/api/research")
@@ -287,8 +288,8 @@ def research_select(what: str):
 
 
 @app.post("/api/research/launch")
-def research_launch():
-    return {"queued": _wrap(research.launch)}
+def research_launch(save: str = ""):
+    return {"queued": _wrap(research.launch, save)}
 
 
 @app.post("/api/queue/clear")
