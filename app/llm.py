@@ -3,6 +3,7 @@ client with the same chat_json() interface, so the rest of the engine does not c
 import json
 import os
 import re
+import socket
 import subprocess
 import time
 import urllib.error
@@ -137,15 +138,20 @@ MODELS_DIR = HOME / "models"
 
 
 class LlamaServer:
-    def __init__(self, model_file: str, port=8089, ctx=8192, threads=8, extra_args=()):
+    def __init__(self, model_file, port=None, ctx=8192, exe=None, extra_args=()):
+        if port is None:  # a free port, so a left-over server can never answer in place of this one
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", 0))
+                port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
-        self.cmd = [str(SERVER_EXE), "-m", str(MODELS_DIR / model_file), "--port", str(port),
-                    "--host", "127.0.0.1", "-c", str(ctx), "-t", str(threads), "--no-webui", *extra_args]
+        # no -t: llama.cpp picks the thread count from the processor's physical (performance) cores
+        self.cmd = [str(exe or SERVER_EXE), "-m", str(MODELS_DIR / model_file), "--port", str(port),
+                    "--host", "127.0.0.1", "-c", str(ctx), "--no-webui", *extra_args]
         self.proc = None
 
     def start(self, timeout=300):
         log = open(HOME / "data" / "llama-server.log", "wb") if (HOME / "data").exists() else subprocess.DEVNULL
-        self.proc = subprocess.Popen(self.cmd, stdout=log, stderr=subprocess.STDOUT)
+        self.proc = subprocess.Popen(self.cmd, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)  # no console window
         t0 = time.time()
         while time.time() - t0 < timeout:
             if self.proc.poll() is not None:

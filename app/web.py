@@ -8,8 +8,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
+from . import engine, hardware, settings
 from . import research as R
-from . import settings
 from . import worker as W
 from .store import Store
 
@@ -61,6 +61,9 @@ class SettingsIn(BaseModel):
     pause_seconds: float | None = None
     llm_provider: str | None = None
     openrouter_model: str | None = None
+    local_model: str | None = None
+    compute: str | None = None
+    models_dir: str | None = None
 
 
 class KeyIn(BaseModel):
@@ -110,7 +113,8 @@ def state():
             "worker": {"paused": worker.paused.is_set(), "current": worker.current,
                        "waiting": worker.waiting_note(), "last_error": worker.last_error,
                        "model": worker.model_label()[0], "model_local": worker.model_label()[1],
-                       "model_running": worker.llm is not None}}
+                       "model_running": worker.llm is not None, "model_backend": engine.status["backend"],
+                       "model_note": engine.status["note"], "download": engine.progress}}
 
 
 @app.get("/api/live")
@@ -138,6 +142,26 @@ def get_settings():
     return {**settings.load(), "active_downloads_root": str(config.DOWNLOADS_ROOT), "openrouter_key_set": bool(openrouter_key())}
 
 
+@app.get("/api/hardware")
+def get_hardware():
+    hw = hardware.detect(refresh=True)
+    cfg = settings.load()
+    return {**hw, "gpus": [{**g, "usable": hardware.usable(g)} for g in hw["gpus"]],
+            "plan": [b for b, _ in engine.backends(cfg["compute"], hw)], "models": engine.catalogue(), "download": engine.progress}
+
+
+@app.post("/api/models/{mid}/download")
+def download_model(mid: str):
+    _wrap(engine.download_model, mid)
+    return {"ok": True}
+
+
+@app.post("/api/models/cancel")
+def cancel_model_download():
+    engine.cancel_download()
+    return {"ok": True}
+
+
 @app.post("/api/openrouter/key")
 def set_openrouter_key(k: KeyIn):
     from .llm import save_openrouter_key
@@ -158,6 +182,7 @@ def openrouter_models():
 def set_settings(s: SettingsIn):
     from . import config
     saved = _wrap(settings.save, s.model_dump(exclude_none=True))
+    engine.reset()  # a changed setting gives the graphics card another chance
     return {**saved, "active_downloads_root": str(config.DOWNLOADS_ROOT),
             "restart_needed": bool(saved["downloads_root"]) and Path(saved["downloads_root"]) != config.DOWNLOADS_ROOT}
 

@@ -17,7 +17,7 @@ anything beyond "pick link number N".
 
 ## Minimum system requirements
 
-**No graphics card (GPU) is needed.** Everything runs on an ordinary CPU, and there is nothing to configure for that.
+**No graphics card (GPU) is needed.** Everything runs on an ordinary CPU. If there is a suitable card, it can be used.
 
 - **System:** Windows 10 or 11, 64-bit. No administrator rights are needed to install.
 - **Processor:** any modern x64 CPU. It was built and measured on an 8-core Core i7-10700T (a 2020 desktop chip, no GPU used).
@@ -30,14 +30,14 @@ anything beyond "pick link number N".
 
 | | Local (default) | OpenRouter (optional) |
 |---|---|---|
-| Where the model runs | On your PC, CPU only | In the cloud, with your own OpenRouter key |
+| Where the model runs | On your PC: processor, or graphics card if there is one | In the cloud, with your own OpenRouter key |
 | Needs a GPU | No | No |
 | Speed (measured) | About 25 seconds per step, so a search takes minutes | About 1 second per step |
 | Cost | Free | A fraction of a cent per search |
 | Privacy | Nothing leaves your PC except the sites you visit | The page titles and link lists the model reads go to OpenRouter and the model's provider; downloaded files never do |
 
-**The app is CPU-only today.** It ships llama.cpp's CPU build, so a graphics card is not used even if you have one (see *GPU support*
-under [Future ideas](#future-ideas-to-do)). OpenRouter runs the model on its own servers, so your hardware does not matter for it.
+**A graphics card is used when there is one** (from v0.4.0, not yet tried on a real card: see [GPU and larger models](#gpu-and-larger-models)).
+OpenRouter runs the model on its own servers, so your hardware does not matter for it.
 
 A slower PC just means slower steps, not a different program. If yours is slow or short on memory, switch to OpenRouter: see
 [Choosing the model](#choosing-the-model-local-or-openrouter).
@@ -202,6 +202,34 @@ the app's data folder (`data\openrouter.key`), never shown on the page, and neve
 **What leaves your PC with OpenRouter:** the title you searched for, and the page titles and link lists the model reads, go to
 OpenRouter and the model's provider. Downloaded files never do. Switch back to *Local* to keep everything on your machine.
 
+### GPU and larger models
+
+*New in v0.4.0.*
+
+At model start the app looks at the processor, memory and graphics cards. **Settings** shows what it found and what it will try.
+
+| Card found | llama.cpp build tried, in order |
+|---|---|
+| NVIDIA, 3.5 GB or more, driver 580+ | CUDA 13.5, Vulkan, CPU |
+| NVIDIA, 3.5 GB or more, driver 551 to 579 | CUDA 12.4, Vulkan, CPU |
+| AMD or Intel Arc with 3.5 GB or more of its own memory | Vulkan, CPU |
+| Integrated graphics only, or none | CPU |
+
+A GPU build is downloaded the first time it is needed (about 40 MB for Vulkan, about 700 MB for CUDA), checked against a pinned
+SHA-256 and kept. If it sees no card, cannot load the model, or crashes while answering, the app drops to the next one and says why in
+the top bar. **Run the local model on** can force the processor, or try integrated graphics.
+
+**Larger model (optional): Swift Qwen4 35B-A3B** (Q4_K_M, 35.2 GB), a third-party "thinks less" variant of Qwen4 by UkisAI. Choose it
+under **Local model** and press **Download this model**, or point **Extra folder** at files you already have. It wants about 32 GB of
+memory between RAM and graphics card; on an NVIDIA card the app keeps the model's "experts" in RAM and caches the busy ones on the
+card. It runs on a newer llama.cpp build (b13171), fetched the same way.
+
+**What has been tested:** on a PC with only integrated graphics, the CPU path and the fallbacks (no device, failed load, crash while
+answering, the last three simulated). Swift Qwen4 also loaded and answered two short questions correctly on the CPU of a 16 GB PC
+(i7-10700T): it wrote about 2.3 to 2.9 tokens/s and read about 3 to 4 tokens/s on those tiny prompts, which is far too slow for real
+page-reading steps, so keep the default model on such a machine. **Not tested:** any real CUDA or Vulkan card, and Qwen4 on a full
+web page.
+
 ### Settings
 
 Downloads folder, largest file allowed, how many minutes without data before a download is cancelled, how long one title may keep
@@ -279,7 +307,7 @@ Measured on the target machine: Gemma 4 E4B reads about 110-130 tokens/s and wri
 Working end to end: installer and first-run setup, profiles (create, edit, delete), any-site web search, on-site search, taught sites,
 live browser view, verification, review queue, watchdog and settings.
 
-The release workflow builds the installer on GitHub (tags `v0.1.0` to `v0.3.0` so far), and the installer it built for `v0.1.2` has
+The release workflow builds the installer on GitHub (tags `v0.1.0` to `v0.4.0` so far), and the installer it built for `v0.1.2` has
 been installed and run. Searching hard, ad-heavy ROM sites is still a work in progress: the tool now finds the right item page on
 sites such as vimm.net, but the final download button there is for you to press.
 
@@ -295,12 +323,7 @@ checked; sites that need clicks, countdowns or bot checks are out of reach by de
   saved session (it must never apply to *Any site* web search), how it is stored and protected on disk (cookies are as sensitive as a
   password), how to show and revoke it, what to do when a login expires or asks for a second step, and Google blocking sign-in from
   automated browsers (a one-time manual login in a normal window is the likely path). Never type or store your password in the app.
-- **GPU support for the local model.** The installer downloads llama.cpp's CPU-only Windows build and the server is started with a
-  thread count only, so no GPU is ever used. llama.cpp also publishes Vulkan (NVIDIA, AMD, Intel) and CUDA (NVIDIA) builds. Adding
-  support means: offering or detecting a GPU build at setup (each with a pinned checksum), passing a GPU-layers setting when the server
-  starts, and falling back to the CPU when the model does not fit or the GPU fails to load it. A GPU would also make larger local
-  models practical (Gemma 4 12B was about three times slower than the default only because it ran on the CPU). Not tried yet: it
-  cannot be tested on the development PC, which has only an Intel UHD 630, so someone with a suitable card would need to confirm it.
+- **Test the GPU paths on real hardware** (see *GPU and larger models* above): neither CUDA nor a Vulkan card has been tried yet.
 - **Pixel-level clicking** for pages with no usable link (a download that is a button, a form, a canvas): see the notes under
   *Eyes for the browser* below.
 
@@ -330,10 +353,18 @@ vision models were looked at; neither is built into the app.
 
 ## Which version am I running?
 
-The window title bar shows it: `Auto-Downloader v0.3.0`. Compare it with the number on the
+The window title bar shows it: `Auto-Downloader v0.4.0`. Compare it with the number on the
 [Releases page](https://github.com/DexterLagan/Auto-Downloader/releases/latest). The page also shows a build stamp (date and time of the code).
 
 ## Release history
+
+**v0.4.0 (2026-12-13): graphics card detection, optional larger model**
+- The app **detects the processor, memory and graphics cards** and runs the local model on a suitable card (CUDA or Vulkan builds of
+  llama.cpp, downloaded when first needed and checksum-checked), falling back to the CPU if that fails. **Settings** shows what it
+  found and can force the processor. No real card has been tried yet.
+- **Choice of local model**: Gemma 4 E4B stays the default; **Swift Qwen4 35B-A3B** (35.2 GB) is an optional download for machines
+  with about 32 GB of memory or more. You can also point the app at a folder that already holds the files.
+- The local model server now takes a free port instead of a fixed one.
 
 **v0.3.0 (2026-12-11): save web pages, new screenshot**
 - New: **save a web page as PDF and/or one self-contained HTML file**, as a job type. Add jobs has a *What to do* selector (CSV: a `save`

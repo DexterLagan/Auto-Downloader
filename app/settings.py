@@ -15,6 +15,9 @@ DEFAULTS = {
     "pause_seconds": 60.0,     # wait between one search or job and the next (sites that allow one download per IP)
     "llm_provider": "local",   # "local" = Gemma on this PC; "openrouter" = a model on OpenRouter (page text leaves the PC)
     "openrouter_model": "google/gemma-4-26b-a4b-it",
+    "local_model": "gemma-e4b",  # which model runs on this PC (see engine.MODELS)
+    "compute": "auto",          # "auto" = graphics card if a usable one is found, "cpu", or "gpu" = try any adapter
+    "models_dir": "",           # an extra folder that already holds model files
 }
 
 
@@ -74,7 +77,17 @@ def validate(new: dict) -> dict:
         from .llm import openrouter_key
         if not openrouter_key():
             raise ValueError("Add your OpenRouter key first (Save key), then choose OpenRouter.")
-    return {"downloads_root": root, "max_download_gb": gb, "stall_minutes": minutes,
+    local_model = str(new.get("local_model", cur["local_model"]))
+    compute = str(new.get("compute", cur["compute"]))
+    models_dir = str(new.get("models_dir", cur["models_dir"]) or "").strip()
+    from .engine import MODELS
+    if local_model not in MODELS:
+        raise ValueError("Unknown local model.")
+    if compute not in ("auto", "cpu", "gpu"):
+        raise ValueError("The model can run on 'auto', 'cpu' or 'gpu'.")
+    if models_dir and (not Path(models_dir).is_dir() or models_dir.startswith("\\\\")):
+        raise ValueError("The extra model folder must be an existing local folder.")
+    return {"local_model": local_model, "compute": compute, "models_dir": models_dir, "downloads_root": root, "max_download_gb": gb, "stall_minutes": minutes,
             "search_minutes": search, "pause_seconds": pause, "llm_provider": provider, "openrouter_model": model}
 
 

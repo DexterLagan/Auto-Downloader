@@ -154,8 +154,22 @@
         <div><label for="spause">Seconds to wait between one search or job and the next (some sites allow one download per IP)</label><input id="spause" type="number" min="0" step="5"></div>
       </div>
       <div class="grid">
+        <div><label for="slocal">Local model</label><select id="slocal"></select></div>
+        <div><label for="scompute">Run the local model on</label>
+          <select id="scompute"><option value="auto">Automatic: graphics card if there is one, else the processor</option>
+            <option value="cpu">Processor only</option>
+            <option value="gpu">Graphics, even integrated (to try it)</option></select></div>
+      </div>
+      <div class="small mut" id="hwinfo"></div>
+      <div class="small err" id="hwwarn"></div>
+      <div class="row" style="align-items:center;margin-top:6px">
+        <button id="dlmodel" hidden>Download this model</button><button id="dlcancel" hidden>Cancel download</button>
+        <span class="small mut" id="dlstate"></span>
+      </div>
+      <label for="smodels">Extra folder that already holds model files (optional)</label><input id="smodels" placeholder="C:\Users\you\Models">
+      <div class="grid">
         <div><label for="sprov">Which model reads the pages and picks the links</label>
-          <select id="sprov"><option value="local">Local: Gemma on this PC (private, slower)</option>
+          <select id="sprov"><option value="local">Local model on this PC (private)</option>
             <option value="openrouter">OpenRouter (faster; page text is sent to OpenRouter)</option></select></div>
         <div><label for="smodel">OpenRouter model (type to search the list)</label>
           <input id="smodel" list="models" autocomplete="off"><datalist id="models"></datalist></div>
@@ -219,7 +233,9 @@ function render() {
     el('span', {}, w.current ? `Working on job #${w.current}` : (w.paused ? 'Paused' : 'Idle')),
     el('span', { class: 'mut small' }, `Build ${s.build}`),
     ...(w.waiting ? [el('span', { class: 'small' }, `Waiting ${w.waiting.seconds} s: ${w.waiting.why}`)] : []),
-    el('span', {}, `Model: ${w.model}${w.model_local === false ? '' : (w.model_running ? ' (loaded)' : ' (loads on first job)')}`),
+    el('span', {}, `Model: ${w.model}${w.model_local === false ? '' : (w.model_running ? ` (loaded on ${w.model_backend === 'cpu' ? 'the processor' : w.model_backend})` : ' (loads on first job)')}`),
+    ...(w.download && w.download.busy ? [el('span', { class: 'small' }, `Downloading ${w.download.what}` + (w.download.total ? ` ${Math.floor(100 * w.download.done / w.download.total)}%` : ''))] : []),
+    ...(w.model_note ? [el('span', { class: 'small mut' }, w.model_note)] : []),
     ...['queued','searching','downloading','verifying','verified','needs_review','discarded'].filter(k => c[k]).map(k => el('span', {}, pill(k), ' ' + c[k])),
     el('button', { onclick: () => act(() => api('POST', '/api/worker/' + (w.paused ? 'resume' : 'pause'))) }, w.paused ? 'Resume' : 'Pause'),
     el('button', { onclick: () => setLive(!liveOn) }, liveOn ? 'Hide browser' : 'Show browser'),
@@ -239,6 +255,7 @@ function render() {
   const sel = $('jprofile'), keep = sel.value;
   sel.replaceChildren(...s.profiles.map(p => el('option', { value: p.id }, p.name))); if (keep) sel.value = keep;
 
+  showDownload(w.download);
   const review = s.jobs.filter(j => j.status === 'needs_review');
   $('reviewCount').textContent = review.length ? `(${review.length})` : '';
   $('reviewTools').replaceChildren(...(review.length ? [el('button', { class: 'danger small', onclick: () =>
@@ -321,6 +338,8 @@ async function loadSettings() {
     $('ssearch').value = s.search_minutes; $('spause').value = s.pause_seconds;
     $('sactive').textContent = 'Currently saving to: ' + s.active_downloads_root;
     $('sprov').value = s.llm_provider; $('smodel').value = s.openrouter_model;
+    $('scompute').value = s.compute; $('smodels').value = s.models_dir;
+    await loadHardware(s.local_model);
     $('keystate').textContent = s.openrouter_key_set ? '✓ A key is saved (it is never shown here).' : 'No key saved yet.';
     $('keystate').className = 'small ' + (s.openrouter_key_set ? 'ok' : 'mut');
     $('skey').placeholder = s.openrouter_key_set ? '•••••••• saved. Paste a new key to replace it' : 'OpenRouter key (sk-or-...)';
@@ -332,6 +351,35 @@ async function loadSettings() {
       (x.in_per_m == null ? 'variable price' : (x.in_per_m === 0 && x.out_per_m === 0 ? 'free' : `$${x.in_per_m}/$${x.out_per_m} per M tokens`)))));
   } catch (e) { /* offline: the model name can still be typed */ }
 }
+let hw = null;
+async function loadHardware(chosen) {
+  try {
+    hw = await api('GET', '/api/hardware');
+    const sel = $('slocal'), keep = chosen || sel.value;
+    sel.replaceChildren(...hw.models.map(m => el('option', { value: m.id }, m.label + (m.installed ? '' : ' (not downloaded)'))));
+    sel.value = keep;
+    const cards = hw.gpus.map(g => `${g.name} (${g.vram_gb} GB${g.usable ? '' : ', integrated: not used'})`).join(', ') || 'no graphics card';
+    $('hwinfo').textContent = `This PC: ${hw.cpu}, ${hw.threads} threads, ${hw.ram_gb} GB of memory, ${cards}. The model will try: ${hw.plan.join(', then ')}.`;
+    showModel();
+  } catch (e) { if (!STATIC_PREVIEW) $('hwinfo').textContent = 'Cannot read the hardware: ' + e.message; }
+}
+function showModel() {
+  const m = hw && hw.models.find(x => x.id === $('slocal').value);
+  if (!m) return;
+  $('hwwarn').textContent = m.warning;
+  $('dlmodel').hidden = m.installed || !m.can_download || hw.download.busy;
+  $('dlmodel').textContent = `Download this model (${m.size_gb} GB)`;
+}
+function showDownload(d) {
+  const busy = d && d.busy;
+  $('dlcancel').hidden = !busy; if (busy) $('dlmodel').hidden = true;
+  $('dlstate').textContent = busy ? `Downloading ${d.what}${d.total ? ': ' + (d.done / 1e9).toFixed(2) + ' of ' + (d.total / 1e9).toFixed(2) + ' GB' : ''}` : (d && d.error ? 'Download failed: ' + d.error : '');
+  if (hw && hw.download.busy && !busy) loadHardware();
+  if (hw && d) hw.download = { ...d };
+}
+$('slocal').onchange = showModel;
+$('dlmodel').onclick = () => act(async () => { await api('POST', `/api/models/${$('slocal').value}/download`); await loadHardware(); });
+$('dlcancel').onclick = () => act(() => api('POST', '/api/models/cancel'));
 $('savekey').onclick = async () => {
   try { await api('POST', '/api/openrouter/key', { key: $('skey').value }); $('skey').value = ''; say('Key saved.'); await loadSettings(); }
   catch (e) { say(e.message, true); }
@@ -340,7 +388,8 @@ $('saveSettings').onclick = async () => {
   try {
     const r = await api('POST', '/api/settings', { downloads_root: $('sroot').value, max_download_gb: +$('sgb').value, stall_minutes: +$('sstall').value,
       search_minutes: +$('ssearch').value, pause_seconds: +$('spause').value,
-      llm_provider: $('sprov').value, openrouter_model: $('smodel').value.trim() });
+      llm_provider: $('sprov').value, openrouter_model: $('smodel').value.trim(),
+      local_model: $('slocal').value, compute: $('scompute').value, models_dir: $('smodels').value.trim() });
     const note = r.restart_needed ? 'Saved. Restart the app to use the new downloads folder.' : 'Settings saved.';
     say(note); flash($('savedmsg'), '✓ ' + note);
     await loadSettings();

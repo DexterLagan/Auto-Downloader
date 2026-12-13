@@ -11,14 +11,13 @@ import time
 import traceback
 from pathlib import Path
 
-from . import config, settings
+from . import config, engine, settings
 from .chooser import core_words, find_file, plan_queries
 from .fetcher import DownloadAborted, NotAFile, Session, finish, live_log
-from .llm import LlamaServer, OpenRouterClient
+from .llm import OpenRouterClient
 from .pagesave import save_job as save_page
 from .store import Store
 
-MODEL_FILE = os.environ.get("AUTODL_MODEL", "gemma-4-E4B-it-Q4_K_M.gguf")
 IDLE_STOP_S = 600  # stop llama-server after 10 idle minutes to give the RAM back
 MAX_PLANS = 3      # the first search plan, then up to two fresh ones that avoid the words already tried
 
@@ -29,7 +28,7 @@ class Worker(threading.Thread):
         self.store = store
         self.paused = threading.Event()
         self.stop_flag = threading.Event()
-        self.llm: LlamaServer | OpenRouterClient | None = None
+        self.llm: engine.LocalModel | OpenRouterClient | None = None
         self.llm_kind: tuple | None = None
         self.llm_lock = threading.Lock()
         self.current: int | None = None
@@ -45,16 +44,16 @@ class Worker(threading.Thread):
     def model_label(self) -> tuple[str, bool]:
         """(what the page shows as the model, whether it runs on this PC)."""
         cfg = settings.load()
-        return (f"OpenRouter: {cfg['openrouter_model']}", False) if cfg["llm_provider"] == "openrouter" else (MODEL_FILE, True)
+        return (f"OpenRouter: {cfg['openrouter_model']}", False) if cfg["llm_provider"] == "openrouter" else (engine.MODELS[engine.model_id()]["files"][0]["name"], True)
 
     def _ensure_llm(self):
         with self.llm_lock:  # the research chat and the worker may both ask at once
             cfg = settings.load()
-            want = ("openrouter", cfg["openrouter_model"]) if cfg["llm_provider"] == "openrouter" else ("local", MODEL_FILE)
+            want = ("openrouter", cfg["openrouter_model"]) if cfg["llm_provider"] == "openrouter" else ("local", engine.model_id(), cfg["compute"], cfg["models_dir"])
             if self.llm is not None and self.llm_kind != want:  # the setting changed: drop the old model, load the new one
                 self._stop_llm()
             if self.llm is None:
-                self.llm = (OpenRouterClient(want[1]) if want[0] == "openrouter" else LlamaServer(MODEL_FILE)).start()
+                self.llm = (OpenRouterClient(want[1]) if want[0] == "openrouter" else engine.LocalModel()).start()
                 self.llm_kind = want
             return self.llm
 
